@@ -55,9 +55,30 @@ Rscript scripts/r/02_hhi_concentration.R
 
 ---
 
+## Day 3: Quadratic Maturation & Structural Break Audit
+
+Comparing three HC3 seasonal OLS models of `log(daily_volume_mn)` on `n = 68` complete months (`Apr 2021 – Nov 2026`; `C(cal_month)` controls) confirms smooth scale maturation vastly outperforms both a constant-rate exponential trend and a single September 2022 policy break (`max |diff| = 1.65e-12` across 25 Python–R parity checks):
+
+| Model | Key Term(s) (HC3 SE, p-value) | R² | Adj. R² | ΔAIC vs. M1 | ΔBIC vs. M1 | Implied Annualized Pace |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **M1: Baseline Log-Linear** | `t = +0.03211` (`0.00125`, `< 0.001`) | `0.9593` | `0.9505` | `0.00` | `0.00` | `+47.0%/yr` (constant) |
+| **M2: Quadratic Maturation** | `t = +0.05706` (`0.00163`), `t² = -0.000372` (`0.000021`, `< 0.001`) | **`0.9976`** | **`0.9970`** | **`-190.60`** | **`-188.39`** | **`+98.3%` (`Apr '21`) → `+47.7%` (`Jan '24`) → `+9.0%` (`Nov '26`)** |
+| **M3: Sep 2022 Break** | `post = +0.61704` (`0.05334`), `t×post = -0.03352` (`0.00391`, `< 0.001`) | `0.9927` | `0.9908` | `-112.81` | `-108.37` | `+103.9%` pre → `+36.4%` post |
+
+*Note: Raw `AIC = -58.43` (M1), `-249.03` (M2), `-171.24` (M3) in `statsmodels`; Model 2 beats Model 3 by `ΔAIC = -77.80` (`ΔBIC = -80.02`). Right-boundary caveat: actual Nov 2026 YoY daily growth is `+20.8%` vs. Model 2's instantaneous endpoint derivative `+9.0%/yr`.*
+
+![UPI Volume Growth Deceleration](reports/figures/05_upi_growth_deceleration.png)
+
+```bash
+python scripts/python/02_deceleration_and_breaks.py
+Rscript scripts/r/03_deceleration_parity.R
+```
+
+---
+
 ## Reproduction
 
-From the repository root, create the Python virtual environment, install pinned dependencies, and run the Day 1 and Day 2 pipelines:
+From the repository root, create the Python virtual environment, install pinned dependencies, and run the Day 1–3 pipelines:
 
 ```bash
 # Day 1 (Python)
@@ -69,13 +90,17 @@ python scripts/python/01_ingest_and_eda.py
 # Day 2 (R)
 Rscript scripts/r/01_r_parity_validation.R
 Rscript scripts/r/02_hhi_concentration.R
+
+# Day 3 (Python + R parity)
+python scripts/python/02_deceleration_and_breaks.py
+Rscript scripts/r/03_deceleration_parity.R
 ```
 
-Outputs are written to `data/processed/` (`upi_monthly_clean.csv`, `upi_app_shares_monthly.csv`, `upi_hhi_monthly.csv`) and `reports/figures/` (`300 DPI`).
+Outputs are written to `data/processed/` (`upi_monthly_clean.csv`, `upi_app_shares_monthly.csv`, `upi_hhi_monthly.csv`, `upi_deceleration_models.csv`) and `reports/figures/` (`300 DPI`).
 
 ---
 
 ## Methodology & Standards
 
-- **[DECISIONS.md](DECISIONS.md)** — Documents exact data-engineering and econometric choices, including **calendar-day normalization** (`days_in_month`, eliminating spurious dips in 28-day February and 30-day November), **exclusion of partial month-to-date `December-2026`** (`16/31` elapsed days and early-month salary/EMI ticket-size bias), `C(cal_month)` seasonality controls, HC3 robust SEs, Day 2 R parity, app-name standardization, coverage checks, volume-weighted rolling 3-month shares, and DOJ/FTC HHI thresholds (`2,500` in 2010 vs. `1,800` in 2023).
+- **[DECISIONS.md](DECISIONS.md)** — Documents exact data-engineering and econometric choices, including **calendar-day normalization** (`days_in_month`, eliminating spurious dips in 28-day February and 30-day November), **exclusion of partial month-to-date `December-2026`** (`16/31` elapsed days and early-month salary/EMI ticket-size bias), `C(cal_month)` seasonality controls, HC3 robust SEs, Day 2 R parity, app-name standardization, coverage checks, volume-weighted rolling 3-month shares, DOJ/FTC HHI thresholds (`2,500` in 2010 vs. `1,800` in 2023), and Day 3 quadratic maturation AIC/BIC justification.
 - **[AGENTS.md](AGENTS.md)** — Defines the permanent **5 C's + Editorial Aesthetic** visualization protocol governing all Python and R figures exported to `reports/figures/`.
