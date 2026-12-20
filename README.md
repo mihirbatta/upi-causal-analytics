@@ -76,6 +76,15 @@ Rscript scripts/r/03_deceleration_parity.R
 
 ---
 
+## Day 4: Empirical Research Memo & Policy Bridge
+
+An executive 2-page synthesis translating our verified Day 1–3 econometric findings (`n = 68` macro panel, `n = 24` TPAP HHI panel, Python–R HC3 parity `< 5e-12`) into the December 2026 NPCI policy debate and Project 1's upcoming causal A/B/n experiment (Days 7–9):
+
+- **[reports/research_memo.md](reports/research_memo.md)** — Editable Markdown memo covering the Executive Claim, Empirical Synthesis (Figures 1–5), Dec 2026 tiered MDR (`0.4%` on P2M `> ₹2,000`, capped at `₹300`; zero MDR `≤ ₹2,000`) & Credit-on-UPI (`RuPay CC` + `CLIF/CLIB`) tension, and SRM/CUPED/DiD experimental design preview.
+- **[reports/research_memo.pdf](reports/research_memo.pdf)** — Print-ready 2-page editorial PDF styled in the repository's warm `#FAF9F6` / `#1B3B6F` / `#A63A2B` palette with embedded Figures 2–5.
+
+---
+
 ## Reproduction
 
 From the repository root, create the Python virtual environment, install pinned dependencies, and run the Day 1–3 pipelines:
