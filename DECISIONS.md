@@ -54,3 +54,76 @@ This log records every permanent data-cleaning, normalization, and econometric m
 - **Calendar-month fixed effects (`C(cal_month)`):** Absorb recurring annual patterns (e.g., Q3 festive spending lifting average ticket size in October–November, FY-end March settlement spikes), improving ticket-model fit from `R² = 0.971` (uncontrolled) to `R² = 0.982` and ensuring the `t_months` trend slope is free from start/end-month seasonal tilt.
 - **Why HC3 heteroskedasticity-robust standard errors:** Across a 5.7-year window where daily UPI volume scales 9.4× (from `88.0M/day` in Apr 2021 to `823.8M/day` in Nov 2026), residual variance is not guaranteed to be constant across time or calendar months. We use MacKinnon–White **HC3** (`cov_type="HC3"` in `statsmodels`; `vcovHC(..., type = "HC3")` in R `sandwich`), which applies leverage-adjusted finite-sample weighting $(1 - h_{ii})^{-2}$ to prevent anti-conservative standard errors.
 - **Planned causal extensions:** Subsequent scripts will evaluate (a) quadratic / spline deceleration in volume growth (as late-2026 daily volume moderates slightly below the constant-rate exponential trend), (b) HAC / Newey–West standard errors to account for serial autocorrelation in monthly macro time series, and (c) structural-break / interrupted-time-series specifications around the September 2022 UPI Lite & RuPay Credit-on-UPI launches.
+
+---
+
+## 5. Day 2 Cross-Language Python–R HC3 Parity Verification
+
+- **Verification script:** `scripts/r/01_r_parity_validation.R` reads `data/processed/upi_monthly_clean.csv`, excludes `is_partial_month == TRUE` (`December-2026`, keeping `n = 68` complete months `Apr 2021 – Nov 2026`), sets `factor(cal_month, levels = 1:12)` (reference: January), and fits both Day 1 seasonal log-linear models using `lm()`, `sandwich::vcovHC(..., type = "HC3")`, `lmtest::coeftest()`, and `broom::tidy()`.
+- **Parity result:** All 14 compared metrics (`Intercept`, `Intercept HC3 SE`, `t_months coef`, `t_months HC3 SE`, `t_months test stat`, `R²`, `Adj. R²` across both models) agree within **`4.810e-12`** (threshold `< 1e-5`):
+  - Daily Volume: `t_months = +0.032108` (`HC3 SE = 0.001245`, `stat = +25.784`, `R² = 0.959338`)
+  - Avg. Ticket Size: `t_months = -0.006738` (`HC3 SE = 0.000168`, `stat = -40.145`, `R² = 0.982347`)
+- **Degrees-of-freedom convention (`z` vs. `t`):** `statsmodels` (`cov_type="HC3"`) reports asymptotic normal `z` p-values, whereas `lmtest::coeftest()` evaluates two-sided p-values against Student-*t*(`df = 55`). Point estimates, HC3 standard errors, and test statistics are numerically identical (`< 5e-12`), and both yield `p < 0.001` (`< 1e-30`).
+
+---
+
+## 6. UPI Applications Ingestion, Schema Hygiene & Name Standardization (`2024_12`–`2026_11`)
+
+- **Source archive (`data/raw/upi_apps/`):** 24 unmodified monthly NPCI UPI Applications Excel workbooks (`2024_12.xlsx` through `2026_11.xlsx`, zero missing months).
+- **Schema quirks handled dynamically in `scripts/r/02_hhi_concentration.R`:**
+  - Sheet names vary across releases (`Sheet1`, `Sheet12`, `Sheet21`, `Sheet78`, `UPI Apps`); the parser always reads sheet index `1` as raw text and forward-fills merged 3-row group headers.
+  - **10- vs. 12-column shift:** `2025_01`, `2025_02`, `2026_10`, and `2026_11` omit the `On-us Transactions` column pair (10 columns total; `Total` in cols 9–10), while the other 20 months include it (12 columns total; `Total` in cols 11–12). `Customer Initiated` and `Total` columns are located dynamically from header text.
+  - **Mixed string/float formatting:** Indian comma-formatted strings (e.g., `'9,799.14'`, `'13,60,501.94'`) are stripped of commas prior to numeric conversion.
+  - **Duplicate trailing `'Others'` row (`2025_08.xlsx`):** Row 87 (`Sr.No. 84`, `2.41 Mn`) is followed by a leftover copy-paste Row 88 (`Sr.No. 85`, `2.31 Mn`, matching July 2025's `'Others'` row). The parser retains the first `'Others'` row and drops any duplicate trailing `'Others'` row per month.
+- **Explicit app-name standardization dictionary:** Trailing `#` footnotes and repeated internal spaces are stripped, and variants are mapped to canonical names (`44` apps merged >1 raw spelling variant). Key mappings:
+
+| Canonical Name | Raw Variants Observed |
+| :--- | :--- |
+| `PhonePe` | `PhonePe`, `PhonePe #` |
+| `Google Pay` | `Google Pay`, `Google Pay #`, `Google Pay  #`, `GooglePay #` |
+| `Paytm` | `Paytm`, `Paytm #` *(also maps `Paytm Payments Bank App`, `One97 Communications` if encountered)* |
+| `Slice` | `Slice #`, `Slice Small Finance Bank Apps` |
+| `Navi` | `Navi`, `Navi #` |
+| `super.money` | `super.money`, `super.money #` |
+| `BHIM` | `BHIM`, `BHIM #` |
+| `FamApp by Trio` | `FamApp by Trio`, `FamApp by Trio #` |
+| `WhatsApp` | `Whatsapp`, `Whatsapp #` |
+| `CRED` | `Cred`, `Cred #` |
+| `Amazon Pay` | `Amazon Pay`, `Amazon Pay #` |
+| `MobiKwik` | `Mobikwik`, `Mobikwik #` |
+| `BharatPe` | `Bharat Pe`, `Bharat Pe #` |
+| `LXME` | `LXME #`, `Lxme UPI`, `Lxme UPI #` |
+| `Kredit.Pe` | `Kredit Pe`, `Kredit Pe #`, `Kredit.Pe #` |
+| `Cheq` | `Cheq`, `Cheq #`, `CheQ #` |
+
+---
+
+## 7. App-Level Volume vs. Aggregate NPCI Coverage Check
+
+- **Denominator choice:** Monthly app market shares (`share_pct`) use **total reported app volume** (`sum(total_vol_mn)` across all listed apps plus `'Others'`) as the denominator, ensuring shares sum strictly to `100%` within each month for valid HHI (`Σ share_pct²`).
+- **Coverage vs. aggregate NPCI (`data/processed/upi_monthly_clean.csv`):**
+  - Total reported app volume covers **`97.53%` (`Dec 2025`) to `99.49%` (`Aug 2026`)**, mean **`98.66%`**, jumping from `97.88%` (`Feb 2026`) to `99.34%` (`Mar 2026`) as NPCI tightened reporting coverage.
+  - Customer-initiated app volume covers **`96.27%` to `98.22%`**, mean **`97.65%`**.
+  - The remaining `0.5%–2.5%` gap reflects non-app / bank-backend flows, B2C/B2B/on-us settlement differences, and micro-volume apps below NPCI's disclosure cutoff.
+
+---
+
+## 8. Volume-Weighted Rolling 3-Month TPAP Share Formula
+
+- To match NPCI's official 30% TPAP market-share cap definition, rolling 3-month shares are **volume-weighted** over the trailing 3 consecutive months rather than a simple unweighted average of monthly percentages:
+
+$$\text{roll3\_share\_pct}_{i,t} = \frac{\sum_{s=t-2}^{t} \text{total\_vol\_mn}_{i,s}}{\sum_{s=t-2}^{t} \text{month\_total\_app\_vol\_mn}_{s}} \times 100$$
+
+- Absent app-months are zero-filled before applying `zoo::rollsumr(..., k = 3)`. Across the 24 raw months (`Dec 2024 – Nov 2026`), this yields **`n = 22` complete rolling 3-month windows (`Feb 2025 – Nov 2026`)**.
+
+---
+
+## 9. Linear Compliance Projection Caveat
+
+- **HC3 deconcentration projections** solve `(30 - b0) / b1` using linear OLS slopes fitted on `Feb 2025 – Nov 2026` (`n = 22` rolling 3-month windows):
+  - **Google Pay:** `β₁ = -0.2635 pp/mo` (`HC3 SE = 0.0093`, `p < 0.001`, `R² = 0.983`) → implied organic crossing **`Jul 2027`** (`+7.1` mos after Nov 2026).
+  - **PhonePe:** `β₁ = -0.1047 pp/mo` (`HC3 SE = 0.0123`, `p < 0.001`, `R² = 0.820`) → implied organic crossing **`May 2039`** (`+149.2` mos after Nov 2026).
+  - **Monthly HHI (`n = 24`):** `β₁ = -26.09 pts/mo` (`HC3 SE = 0.53`, `p < 0.001`, `R² = 0.989`) → linear `2,500` crossing **`Jan 2029`**.
+- **Caveat:** These dates are **counterfactual linear benchmarks**, not point forecasts. Long-horizon extrapolations (especially PhonePe's 12+ year projection) assume a constant monthly percentage-point decline without saturation effects, competitive cashback shocks, credit-line-on-UPI shifts, or binding NPCI onboarding restrictions. Subsequent causal modules should evaluate non-linear / logistic decay and structural breaks around cap-deadline extensions.
+- **Antitrust HHI threshold note:** Our reference line at HHI = 2,500 reflects the classic 2010 DOJ/FTC Horizontal Merger Guidelines high-concentration threshold.
+  The 2023 DOJ/FTC Merger Guidelines lowered this high-concentration threshold to HHI = 1,800, meaning UPI's November 2026 HHI (3,157.5) substantially exceeds both standards.
