@@ -53,7 +53,7 @@ This log records every permanent data-cleaning, normalization, and econometric m
   - `log(avg_ticket_inr) ~ t_months + C(cal_month)`
 - **Calendar-month fixed effects (`C(cal_month)`):** Absorb recurring annual patterns (e.g., Q3 festive spending lifting average ticket size in October–November, FY-end March settlement spikes), improving ticket-model fit from `R² = 0.971` (uncontrolled) to `R² = 0.982` and ensuring the `t_months` trend slope is free from start/end-month seasonal tilt.
 - **Why HC3 heteroskedasticity-robust standard errors:** Across a 5.7-year window where daily UPI volume scales 9.4× (from `88.0M/day` in Apr 2021 to `823.8M/day` in Nov 2026), residual variance is not guaranteed to be constant across time or calendar months. We use MacKinnon–White **HC3** (`cov_type="HC3"` in `statsmodels`; `vcovHC(..., type = "HC3")` in R `sandwich`), which applies leverage-adjusted finite-sample weighting $(1 - h_{ii})^{-2}$ to prevent anti-conservative standard errors.
-- **Planned causal extensions:** Subsequent scripts will evaluate (a) quadratic / spline deceleration in volume growth (as late-2026 daily volume moderates slightly below the constant-rate exponential trend), (b) HAC / Newey–West standard errors to account for serial autocorrelation in monthly macro time series, and (c) structural-break / interrupted-time-series specifications around the September 2022 UPI Lite & RuPay Credit-on-UPI launches.
+- **Completed robustness & structural extensions:** Quadratic deceleration and the September 2022 policy-break specification are completed in **Section 10** (`scripts/python/02_deceleration_and_breaks.py`), and Newey–West (HAC) serial-correlation robustness checks across macro and app series are logged in **Section 14**.
 
 ---
 
@@ -200,3 +200,36 @@ $$\text{roll3\_share\_pct}_{i,t} = \frac{\sum_{s=t-2}^{t} \text{total\_vol\_mn}_
   - Bundle A (Cashback Only: `2%`, `1.0%` fail, no credit, `5s`): **`32.72%`** (`[30.72%, 34.71%]`).
   - Bundle B (Reliability + Speed: `0%`, `0.2%` fail, no credit, `<2s`): **`36.72%`** (`[34.63%, 38.81%]`).
   - Bundle C (Balanced Challenger: `1%`, `0.2%` fail, Credit on UPI, `<2s`): **`74.81%`** (`[73.34%, 76.28%]`).
+
+---
+
+## 14. IIM Faculty Audit & Rectification Log
+
+Following an adversarial economics/marketing/IS review on branch `day8_final_summary`, every identified methodological, statistical, reproducibility, and visual issue was rectified without altering any underlying regression point estimate, random seed (`202612`), or pre-refactor CSV baseline:
+
+### A. Newey–West (HAC) Serial-Correlation Robustness Audit
+Because monthly time series and overlapping rolling 3-month market shares can exhibit autocorrelation, every headline trend regression was re-tested with lag-adjusted **Newey–West (HAC)** standard errors (`statsmodels` `cov_type="HAC"` in Python; `sandwich::NeweyWest(..., prewhite = FALSE, adjust = TRUE)` in R). **Every headline `p < 0.001` result holds overwhelmingly:**
+
+| Series & Parameter | Coefficient | HC3 SE (`p`) | Newey–West Lag | HAC SE (`stat`, `p`) | Verdict |
+| :--- | ---: | :--- | :---: | :--- | :---: |
+| Day 1 Daily Volume (`t_months`, Py) | `+0.032108` | `0.001245` (`1.34e-146`) | `3` | `0.001802` (`z = +17.82`, `4.82e-71`) | `p < 0.001` |
+| Day 1 Avg. Ticket (`t_months`, Py) | `-0.006738` | `0.000168` (`< 1e-300`) | `3` | `0.000236` (`z = -28.55`, `2.54e-179`) | `p < 0.001` |
+| Day 3 M2 Linear Term (`t_months`, Py) | `+0.057059` | `0.001632` (`6.89e-268`) | `3` | `0.001853` (`z = +30.79`, `3.27e-208`) | `p < 0.001` |
+| Day 3 M2 Curvature (`t_months²`, Py) | `-0.000372` | `0.000021` (`2.55e-73`) | `3` | `0.000023` (`z = -15.94`, `3.42e-57`) | `p < 0.001` |
+| Day 3 M3 Break (`t_months:post`, Py) | `-0.033517` | `0.003915` (`1.12e-17`) | `3` | `0.003667` (`z = -9.14`, `6.18e-20`) | `p < 0.001` |
+| Day 2 Monthly HHI (`t_months`, R `adjust=TRUE`) | `-26.09052` | `0.53338` (`6.06e-24`) | `3` | `0.81955` (`t = -31.84`, `6.76e-20`) | `p < 0.001` |
+| Day 2 PhonePe Roll-3m (`t_months`, R `adjust=TRUE`) | `-0.10467` | `0.01226` (`4.18e-08`) | `2` | `0.01618` (`t = -6.47`, `2.62e-06`) | `p < 0.001` |
+| Day 2 Google Pay Roll-3m (`t_months`, R `adjust=TRUE`) | `-0.26355` | `0.00931` (`1.30e-17`) | `2` | `0.01177` (`t = -22.40`, `1.23e-15`) | `p < 0.001` |
+
+*(Quiet assertions verifying `HAC p < 0.001` now run automatically inside `01_ingest_and_eda.py`, `02_deceleration_and_breaks.py`, and `02_hhi_concentration.R`. In Python `statsmodels` without `adjust=TRUE`, HHI / PhonePe / GPay HAC SEs are `0.78466`, `0.01542`, and `0.01122`, likewise `p < 1e-11`.)*
+
+### B. Additional Mistakes & Subtle Gaps Caught and Fixed
+1. **Chart 5 polynomial boundary overclaim & hardcoded YoY:** Rewrote Chart 5's headline to lead with verified actual YoY growth (`+20.8%` computed programmatically from Nov 2026 vs. Nov 2025, not hardcoded) and explicitly separated actual YoY growth from the quadratic curve's right-edge derivative (`+9.0%/yr`).
+2. **Pre-period weekly same-week conditioning (`ab_weekly_trends.csv`):** Weeks `-4` to `-1` previously conditioned on `pre_30d_*` totals that included the outcome week itself. Replaced strictly for `w < 0` with leave-one-week-out covariates computed from the *other three* pre-test weeks (zero leakage; active `w = 1..4` and post `w = 5..6` estimates remain byte-identical).
+3. **Zero-test-txn user edge case (`U12441`):** Confirmed 1 simulated user (`Credit on UPI`, `pre_30d_txns = 5`, `test_4w_txns = 0`) has `test_4w_avg_ticket = NaN` cleanly by design (no imputation distortion).
+4. **Day 5 minor `multi_app_user` random gap (`SMD = +0.058`):** Confirmed well within the `0.10` balance limit and explicitly documented across `README.md` and Chart 6 that Day 6's baseline-controlled regression adjusts for `multi_app_user` directly.
+5. **Real NPCI Data vs. Calibrated Simulation boundary:** Tagged every chart subtitle (`Real NPCI data` on Charts 1–5; `Calibrated simulation` on Charts 6–8), `README.md` section header, and 1-page PDF bullet unambiguously.
+6. **Chart 8 head-to-head switch share framing:** Clarified on Chart 8, `README.md`, and PDF that `74.8%` (Bundle C) vs. `32.7%` (Bundle A) measures head-to-head switching against a *single current app* in the choice task, not national UPI market share.
+7. **Stylized unit-economics transparency:** Confirmed all Day 6 unit-cost/yield figures (`INR 5`/rewarded small txn, `INR 2`/user prompt ops cost, `0.40%` illustrative yield) are tagged *illustrative* across `ab_results_summary.csv`, Chart 7, `README.md`, and PDF.
+8. **Deterministic gzip archives (`mtime = 0`):** Passed `compression={"method": "gzip", "mtime": 0}` when writing `ab_experiment_panel.csv.gz` and `conjoint_survey_choices.csv.gz`, verified via SHA-256 rerun equality in `tests/verify_repo.py`.
+9. **Stale documentation & plain-English alignment:** Updated the stale future-tense note in Section 4 above, aligned `AGENTS.md` Section 2 with the bold Swiss pure-white (`#FFFFFF`) editorial system, and replaced `"NPCI 30% TPAP cap"` on Chart 3 with `"NPCI 30% app cap"`.

@@ -1,26 +1,26 @@
-# UPI Growth, Concentration & App Strategy: Short Research Note
+# UPI Growth, Concentration & App Strategy
 
-Mihir Batta (B.Tech CSE, PEC Chandigarh) | December 2026 | [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics)
+Mihir Batta · B.Tech CSE, PEC Chandigarh · December 2026 · [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics)
 
-## 1. Motive
+## 01 Motive
 
-- NPCI set a 30% market share cap for UPI apps with a December 31, 2026 deadline.
-- I combined official NPCI transaction data with calibrated simulations to test whether growth is slowing, whether PhonePe and Google Pay cross 30% organically, and what actually wins repeat users.
+- **Deadline:** NPCI's 30% UPI app market share cap takes effect on December 31, 2026.
+- **Core questions:** Using real NPCI data plus calibrated simulations, I test whether volume growth is slowing, whether PhonePe and Google Pay drop below 30% on their own, and what keeps users paying on an app.
 
-## 2. What I Built
+## 02 Method
 
-- **Real NPCI data audit:** 68 complete monthly macro records (April 2021–November 2026, calendar-day normalized, partial December 2026 excluded) and 24 monthly app share files (December 2024–November 2026).
-- **Simulated 3-arm A/B experiment:** 15,000 active UPI users tracked across 10 weeks, anchored to the real INR 1,260 average payment size, testing Cashback vs. Credit on UPI against Control.
-- **Simulated feature preference study:** 1,200 users completing 9,600 choice tasks comparing reliability, cashback, Credit on UPI, and checkout speed; every model is cross-checked in both Python and R.
+- **Real NPCI data (Charts 1–5):** 68 complete monthly macro records (Apr 2021–Nov 2026, calendar-day normalized, partial Dec 2026 excluded) and 24 monthly app share files (Dec 2024–Nov 2026).
+- **Calibrated A/B simulation (Charts 6–7):** 15,000 simulated active UPI users over 10 weeks, anchored to the real INR 1,260 payment average, comparing Cashback vs. Credit on UPI against Control (baseline regression adjusts for minor random group differences).
+- **Calibrated choice survey (Chart 8):** 1,200 simulated users across 9,600 head-to-head choice tasks; every model is cross-checked independently in both Python and R.
 
-## 3. Key Results
+## 03 Key Results
 
-- **Volume growth is slowing:** daily volume grew 9.4x to 823.8M/day (+20.8% YoY in Nov 2026), and a curved slowing trend fits far better than constant growth (R² = 0.998 vs. 0.959).
-- **Payments are smaller:** average ticket size fell 32.6% to INR 1,260 (R² = 0.982), showing that everyday low-value retail payments drive UPI scale.
-- **The 30% cap hits top apps unevenly:** monthly HHI fell 623 points to 3,158 and PhonePe + Google Pay dipped below 80% in April 2026 (77.0% in Nov 2026); on current trends, Google Pay (32.0%) crosses 30% around July 2027, while PhonePe (45.4%) stays above 30% until around May 2039.
-- **Cashback fades; Credit on UPI sticks:** in the A/B test, Cashback lifted total transactions +6.4% (31% kept after offers stopped), while Credit on UPI lifted high-value spend (> INR 2,000) +30.9% with 71% kept in Weeks 5–6.
-- **Reliability beats pure cashback 2.3x:** payment reliability led switching decisions (39.0% weight), and a balanced offer (1% cashback, 0.2% failures, Credit on UPI, 1-tap speed) won 74.8% vs. 32.7% for a 2% cashback-only offer.
+- **Growth is maturing (real NPCI data):** Daily volume grew 9.4× to 823.8M/day; actual Nov 2026 growth eased to **+20.8% YoY**, and a curved slowing trend fits 68 months cleanly (**R² = 0.998** vs. 0.959 constant).
+- **Everyday payments dominate (real NPCI data):** Average payment value fell **32.6%** to **INR 1,260** (R² = 0.982), driven by smaller retail transactions.
+- **30% cap hits top apps unevenly (real NPCI data):** Monthly HHI dropped **623 pts** to **3,157.5** as PhonePe + Google Pay dipped below 80% in Apr 2026 (**77.0%** in Nov 2026); on current linear trends, Google Pay (**32.0%**) crosses 30% around **Jul 2027**, while PhonePe (**45.4%**) stays above 30% for over a decade (~**May 2039**).
+- **Credit sticks longer than cashback (calibrated simulation):** Cashback lifted 4-week transactions **+6.4%** (**31% kept** in Weeks 5–6; illustrative cost ~INR 50/extra txn), while Credit on UPI lifted >INR 2,000 spend **+30.9%** (**71% kept**; self-funding under an illustrative 0.40% yield).
+- **Reliability beats pure cashback 2.3× (calibrated simulation):** Reliability carried **39.0%** weight; in head-to-head choices vs. a single current app (not national share), a balanced offer (**1% cashback, 0.2% failures, Credit on UPI, 1-tap**) won **74.8%** vs. **32.7%** for 2% cashback alone.
 
-## 4. Verification
+## 04 Verification
 
-All scripts, automated end-to-end checks, and technical assumptions live in `scripts/`, `tests/verify_repo.py`, and `DECISIONS.md` at [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics).
+Full code, deterministic data files, automated tests, and technical checks (including serial-correlation robustness) live in `scripts/`, `tests/verify_repo.py`, and `DECISIONS.md` on [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics).

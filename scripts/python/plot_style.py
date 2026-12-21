@@ -1,4 +1,4 @@
-"""Shared editorial 5 C's styling, font resolution, and layout helpers."""
+"""Shared bold Swiss editorial plotting style, font resolver, and layout helpers."""
 
 from __future__ import annotations
 
@@ -16,16 +16,16 @@ import numpy as np
 import pandas as pd
 from fontTools.ttLib import TTFont
 
-COLOR_PAPER = "#FAF9F6"
-COLOR_INK_PRIMARY = "#1C242B"
-COLOR_INK_SECONDARY = "#5B6570"
-COLOR_WARM_GRAY = "#C8CFD6"
-COLOR_DIVIDER = "#D8DEE4"
-COLOR_NAVY = "#1B3B6F"
-COLOR_CRIMSON = "#A63A2B"
+COLOR_PAPER = "#FFFFFF"
+COLOR_INK_PRIMARY = "#0B1220"
+COLOR_INK_SECONDARY = "#475569"
+COLOR_GRAY = "#CBD5E1"
+COLOR_DIVIDER = "#E2E8F0"
+COLOR_COBALT = "#1D4ED8"
+COLOR_VERMILION = "#DC2626"
 
 FIG_SIZE = (12.0, 7.2)
-SINGLE_AX_MARGINS = dict(left=0.105, right=0.800, top=0.775, bottom=0.240)
+SINGLE_AX_MARGINS = dict(left=0.095, right=0.780, top=0.760, bottom=0.235)
 REQUIRED_GLYPHS = ("₹", "×", "÷", "β", "₁", "₂", "²", "–", "→", "Δ")
 FONT_PRIORITY = ("Noto Sans", "IBM Plex Sans", "Inter", "Roboto", "Liberation Sans", "FreeSans", "DejaVu Sans")
 
@@ -99,14 +99,14 @@ def separate_labels(ys: list[float], min_gap: float, y_lo: float, y_hi: float) -
     return out
 
 
-def style_axis(ax: plt.Axes, y_pad: int = 8, tick_size: float = 8.6) -> None:
+def style_axis(ax: plt.Axes, y_pad: int = 10, tick_size: float = 9.0) -> None:
     ax.set_facecolor(COLOR_PAPER)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
-    ax.spines["bottom"].set_color(COLOR_WARM_GRAY)
-    ax.spines["bottom"].set_linewidth(0.9)
+    ax.spines["bottom"].set_color(COLOR_GRAY)
+    ax.spines["bottom"].set_linewidth(1.0)
     ax.tick_params(axis="y", length=0, pad=y_pad, labelsize=tick_size, colors=COLOR_INK_SECONDARY)
-    ax.tick_params(axis="x", length=3.5, width=0.8, pad=5, color=COLOR_WARM_GRAY, labelcolor=COLOR_INK_SECONDARY, labelsize=tick_size)
+    ax.tick_params(axis="x", length=3.5, width=0.9, pad=6, color=COLOR_GRAY, labelcolor=COLOR_INK_SECONDARY, labelsize=tick_size)
     ax.grid(False)
 
 
@@ -122,26 +122,34 @@ def format_fy_ticks(ax: plt.Axes, dates: pd.Series) -> None:
 
 
 def add_header_and_footer(
-    fig: plt.Figure, claim: str, subtitle: str, metadata: str, takeaway: str, accent_color: str,
-    claim_size: float = 15.5, subtitle_size: float = 10.4, meta_size: float = 8.4,
+    fig: plt.Figure, claim: str, subtitle: str, meta_line: str, takeaway: str, accent_color: str,
+    claim_size: float = 19.2,
 ) -> None:
     fig.patch.set_facecolor(COLOR_PAPER)
-    fig.text(0.060, 0.940, claim, ha="left", va="top", fontsize=claim_size, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.060, 0.875, subtitle, ha="left", va="top", fontsize=subtitle_size, color=COLOR_INK_SECONDARY)
-    fig.add_artist(mlines.Line2D([0.060, 0.940], [0.155, 0.155], transform=fig.transFigure, color=COLOR_DIVIDER, linewidth=0.9, clip_on=False))
-    fig.text(0.060, 0.136, metadata, ha="left", va="top", fontsize=meta_size, color=COLOR_INK_SECONDARY, linespacing=1.48)
-    tag = fig.text(0.060, 0.060, "Takeaway", ha="left", va="top", fontsize=8.6, fontweight=BOLD_WEIGHT, color=accent_color)
+    fig.add_artist(mlines.Line2D(
+        [0.060, 0.127], [0.960, 0.960], transform=fig.transFigure,
+        color=accent_color, linewidth=4.2, solid_capstyle="butt", clip_on=False,
+    ))
+    fig.text(0.060, 0.933, claim, ha="left", va="top", fontsize=claim_size, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.060, 0.858, subtitle, ha="left", va="top", fontsize=10.5, color=COLOR_INK_SECONDARY)
+    fig.add_artist(mlines.Line2D(
+        [0.060, 0.940], [0.145, 0.145], transform=fig.transFigure,
+        color=COLOR_DIVIDER, linewidth=1.0, clip_on=False,
+    ))
+    fig.text(0.060, 0.119, meta_line, ha="left", va="top", fontsize=8.5, color=COLOR_INK_SECONDARY)
+    tag = fig.text(0.060, 0.068, "Takeaway", ha="left", va="top", fontsize=9.0, fontweight=BOLD_WEIGHT, color=accent_color)
     fig.canvas.draw()
     tag_bbox = tag.get_window_extent(fig.canvas.get_renderer()).transformed(fig.transFigure.inverted())
-    fig.text(tag_bbox.x1 + 0.011, 0.060, takeaway, ha="left", va="top", fontsize=8.6, color=COLOR_INK_PRIMARY)
+    fig.text(tag_bbox.x1 + 0.011, 0.068, takeaway, ha="left", va="top", fontsize=9.0, color=COLOR_INK_PRIMARY)
 
 
 def apply_single_panel_chrome(
-    fig: plt.Figure, ax: plt.Axes, claim: str, subtitle: str, metadata: str, takeaway: str, accent_color: str,
+    fig: plt.Figure, ax: plt.Axes, claim: str, subtitle: str, meta_line: str, takeaway: str, accent_color: str,
+    claim_size: float = 19.2,
 ) -> None:
     fig.subplots_adjust(**SINGLE_AX_MARGINS)
-    style_axis(ax, y_pad=9, tick_size=9.0)
-    add_header_and_footer(fig, claim, subtitle, metadata, takeaway, accent_color, claim_size=15.5, subtitle_size=10.5, meta_size=8.5)
+    style_axis(ax, y_pad=10, tick_size=9.2)
+    add_header_and_footer(fig, claim, subtitle, meta_line, takeaway, accent_color, claim_size=claim_size)
 
 
 def save_figure(fig: plt.Figure, out_path: Path) -> None:

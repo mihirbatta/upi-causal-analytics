@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""End-to-end verification suite: scripts, CSV baselines, PNGs, 1-page PDF, and plain-English audit."""
+"""End-to-end verification suite: pipeline, baselines, gzip determinism, PNGs, PDF, cross-doc math, and jargon."""
 
 from __future__ import annotations
 
 import ast
+import hashlib
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -56,7 +58,7 @@ EXPECTED_FIGS = [
 ]
 
 BANNED_CI = re.compile(
-    r"\b(HC3|AIC|BIC|CR2|CR3|DOJ|FTC|P2PM|CLIF|CLIB|SRM|CUPED|Love Plot|DGP|Bonferroni|SMD|ATE|MNL|WTP|McFadden|conditional logit|part-worth|log-likelihood|heteroskedastic)\b",
+    r"\b(HC3|HAC|Newey|AIC|BIC|CR2|CR3|DOJ|FTC|P2PM|CLIF|CLIB|SRM|CUPED|Love Plot|DGP|Bonferroni|SMD|ATE|MNL|WTP|McFadden|conditional logit|part-worth|log-likelihood|heteroskedastic|TPAP)\b",
     re.IGNORECASE,
 )
 BANNED_EXACT = re.compile(r"\bDiD\b")
@@ -74,7 +76,7 @@ def stage_1_run_pipeline() -> None:
     print(f"[PASS] Stage 1: All {len(PIPELINE)} Python and R scripts exited with code 0.")
 
 
-def stage_2_verify_data_and_baselines() -> None:
+def stage_2_verify_data_baselines_and_determinism() -> None:
     for name, (exp_rows, allowed_nulls) in EXPECTED_TABLES.items():
         path = PROC / name
         assert path.exists(), f"Missing processed file: {name}"
@@ -82,6 +84,20 @@ def stage_2_verify_data_and_baselines() -> None:
         assert len(df) == exp_rows, f"{name}: expected {exp_rows} rows, got {len(df)}"
         unexpected = {c for c in df.columns if df[c].isna().any()} - allowed_nulls
         assert not unexpected, f"{name}: unexpected nulls in {sorted(unexpected)}"
+
+    # Deterministic gzip header check (mtime == 0) + SHA-256 rerun equality
+    for gz_name in ("ab_experiment_panel.csv.gz", "conjoint_survey_choices.csv.gz"):
+        with (PROC / gz_name).open("rb") as fh:
+            hdr = fh.read(8)
+        mtime = struct.unpack("<I", hdr[4:8])[0]
+        assert mtime == 0, f"{gz_name}: expected gzip mtime=0, got {mtime}"
+
+    cj_gz = PROC / "conjoint_survey_choices.csv.gz"
+    sha_before = hashlib.sha256(cj_gz.read_bytes()).hexdigest()
+    res = subprocess.run([sys.executable, "scripts/python/05_conjoint_preference_study.py"], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    sha_after = hashlib.sha256(cj_gz.read_bytes()).hexdigest()
+    assert sha_before == sha_after, "conjoint_survey_choices.csv.gz is not byte-deterministic across reruns!"
 
     m = pd.read_csv(PROC / "upi_monthly_clean.csv")
     nov = m[m["month_label"] == "November-2026"].iloc[0]
@@ -129,7 +145,7 @@ def stage_2_verify_data_and_baselines() -> None:
     _assert_close("cj.bundle_a", cj.loc[("bundle_shares", "bundle_a"), "estimate"], 32.715101328091)
     _assert_close("cj.bundle_b", cj.loc[("bundle_shares", "bundle_b"), "estimate"], 36.719575634736)
     _assert_close("cj.bundle_c", cj.loc[("bundle_shares", "bundle_c"), "estimate"], 74.808731797056)
-    print(f"[PASS] Stage 2: All {len(EXPECTED_TABLES)} CSV/CSV.GZ files valid; 30+ baselines match within 1e-9.")
+    print(f"[PASS] Stage 2: All {len(EXPECTED_TABLES)} CSV/CSV.GZ files valid; 30+ baselines <1e-9; gzip mtime=0 & SHA-256 deterministic.")
 
 
 def stage_3_verify_figures() -> None:
@@ -140,13 +156,15 @@ def stage_3_verify_figures() -> None:
             assert im.size == (3600, 2160), f"{fname}: expected (3600, 2160), got {im.size}"
             dpi = im.info.get("dpi", (0, 0))[0]
             assert 299.0 <= dpi <= 301.0, f"{fname}: expected ~300 DPI, got {dpi}"
-    print(f"[PASS] Stage 3: All {len(EXPECTED_FIGS)} PNG figures verified at 3600x2160 (300 DPI).")
+            corner = im.convert("RGB").getpixel((0, 0))
+            assert corner == (255, 255, 255), f"{fname}: expected #FFFFFF corner, got {corner}"
+    print(f"[PASS] Stage 3: All {len(EXPECTED_FIGS)} PNG figures verified at 3600x2160 (300 DPI, #FFFFFF canvas).")
 
 
 def stage_4_verify_pdf() -> None:
     assert PDF_PATH.exists() and PDF_PATH.stat().st_size > 10_000, "Missing or empty research_memo.pdf"
     res = subprocess.run(
-        ["gs", "-q", "-dNODISPLAY", "--permit-file-read=" + str(PDF_PATH), "-c", f"({PDF_PATH}) (r) file runpdfbegin pdfpagecount = quit"],
+        ["gs", "-q", "-dNODISPLAY", f"--permit-file-read={PDF_PATH}", "-c", f"({PDF_PATH}) (r) file runpdfbegin pdfpagecount = quit"],
         capture_output=True, text=True, check=True,
     )
     pages = int(res.stdout.strip().splitlines()[-1])
@@ -154,19 +172,53 @@ def stage_4_verify_pdf() -> None:
     print(f"[PASS] Stage 4: research_memo.pdf verified strictly 1 page ({PDF_PATH.stat().st_size // 1024} KB).")
 
 
+def stage_5_verify_cross_doc_numbers() -> None:
+    m = pd.read_csv(PROC / "upi_monthly_clean.csv")
+    comp = m[~m["is_partial_month"]]
+    nov26, nov25, apr21 = comp.iloc[-1], comp[comp["month_label"] == "November-2025"].iloc[0], comp.iloc[0]
+    yoy = (nov26["daily_volume_mn"] / nov25["daily_volume_mn"] - 1) * 100
+    h = pd.read_csv(PROC / "upi_hhi_monthly.csv")
+    d = pd.read_csv(PROC / "upi_deceleration_models.csv").set_index("model_id")
+    abr = pd.read_csv(PROC / "ab_results_summary.csv")
+    abr_bc = abr[(abr["section"] == "overall") & (abr["method"] == "baseline_controlled")].set_index(["outcome", "arm"])
+    cj = pd.read_csv(PROC / "conjoint_results_summary.csv").set_index(["section", "item"])
+
+    expected_tokens = [
+        f"{nov26['daily_volume_mn']:.1f}M",
+        f"+{yoy:.1f}% YoY",
+        f"INR {nov26['avg_ticket_inr']:,.0f}",
+        f"{abs((nov26['avg_ticket_inr'] / apr21['avg_ticket_inr'] - 1) * 100):.1f}%",
+        f"{d.loc['M2', 'r_squared']:.3f}",
+        f"{h.iloc[-1]['hhi']:,.1f}",
+        f"{h.iloc[-1]['cr2_pct']:.1f}%",
+        f"+{abr_bc.loc[('test_4w_txns', 'Cashback Nudge'), 'lift_pct']:.1f}%",
+        f"{abr_bc.loc[('post_2w_txns', 'Cashback Nudge'), 'retention_ratio_pct']:.0f}% kept",
+        f"+{abr_bc.loc[('test_4w_high_spend_inr', 'Credit on UPI'), 'lift_pct']:.1f}%",
+        f"{abr_bc.loc[('post_2w_high_spend_inr', 'Credit on UPI'), 'retention_ratio_pct']:.0f}% kept",
+        f"{cj.loc[('feature_importance', 'reliability'), 'estimate']:.1f}%",
+        f"{cj.loc[('bundle_shares', 'bundle_a'), 'estimate']:.1f}%",
+        f"{cj.loc[('bundle_shares', 'bundle_c'), 'estimate']:.1f}%",
+    ]
+    for doc in ("README.md", "reports/research_memo.md"):
+        txt = (REPO_ROOT / doc).read_text(encoding="utf-8")
+        missing = [tok for tok in expected_tokens if tok not in txt]
+        assert not missing, f"{doc} missing live CSV metrics: {missing}"
+    print(f"[PASS] Stage 5: Cross-document numeric consistency verified ({len(expected_tokens)} metrics × 2 docs).")
+
+
 def _check_text(source: str, text: str, violations: list[str]) -> None:
-    for m in BANNED_CI.finditer(text):
+    cleaned = re.sub(r"reports/figures/[0-9a-z_]+\.png", "", text)
+    for m in BANNED_CI.finditer(cleaned):
         violations.append(f"{source}: '{m.group(0)}'")
-    for m in BANNED_EXACT.finditer(text):
+    for m in BANNED_EXACT.finditer(cleaned):
         violations.append(f"{source}: '{m.group(0)}'")
 
 
-def stage_5_verify_plain_english() -> None:
+def stage_6_verify_plain_english() -> None:
     violations: list[str] = []
     for doc in ("README.md", "reports/research_memo.md"):
         _check_text(doc, (REPO_ROOT / doc).read_text(encoding="utf-8"), violations)
 
-    # Scan visible label strings inside all Python plot_* functions
     for py_path in sorted((REPO_ROOT / "scripts" / "python").glob("0*.py")):
         tree = ast.parse(py_path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -174,10 +226,9 @@ def stage_5_verify_plain_english() -> None:
                 for sub in ast.walk(node):
                     if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
                         s = sub.value.strip()
-                        if any(ch in s for ch in (" ", "%", "·", "—", "–", "=")) or s in {"HC3", "CR2", "CR3", "AIC", "BIC", "SRM", "CUPED", "DiD", "SMD", "DGP", "WTP", "MNL"}:
+                        if any(ch in s for ch in (" ", "%", "·", "—", "–", "=")) or s in {"HC3", "HAC", "CR2", "CR3", "AIC", "BIC", "SRM", "CUPED", "DiD", "SMD", "DGP", "WTP", "MNL", "TPAP"}:
                             _check_text(f"{py_path.name}:{node.name}", s, violations)
 
-    # Scan R Figure 3 and Figure 4 chart-rendering block
     r_text = (REPO_ROOT / "scripts" / "r" / "02_hhi_concentration.R").read_text(encoding="utf-8")
     chart_block = r_text[r_text.index("# --- Figure 3"):]
     for m in re.finditer(r'"([^"]+)"', chart_block):
@@ -186,16 +237,17 @@ def stage_5_verify_plain_english() -> None:
             _check_text("02_hhi_concentration.R:charts", s, violations)
 
     assert not violations, "Plain-English jargon violations found:\n  " + "\n  ".join(violations)
-    print("[PASS] Stage 5: Plain-English jargon audit passed (0 violations across docs & 8 charts).")
+    print("[PASS] Stage 6: Plain-English jargon audit passed (0 violations across docs & 8 charts).")
 
 
 def main() -> None:
     stage_1_run_pipeline()
-    stage_2_verify_data_and_baselines()
+    stage_2_verify_data_baselines_and_determinism()
     stage_3_verify_figures()
     stage_4_verify_pdf()
-    stage_5_verify_plain_english()
-    print("\nALL VERIFICATION CHECKS PASSED (5/5 stages).")
+    stage_5_verify_cross_doc_numbers()
+    stage_6_verify_plain_english()
+    print("\nALL VERIFICATION CHECKS PASSED (6/6 stages).")
 
 
 if __name__ == "__main__":

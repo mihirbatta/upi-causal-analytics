@@ -19,11 +19,11 @@ import statsmodels.formula.api as smf
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plot_style import (
     BOLD_WEIGHT,
-    COLOR_CRIMSON,
+    COLOR_COBALT,
+    COLOR_GRAY,
     COLOR_INK_SECONDARY,
-    COLOR_NAVY,
     COLOR_PAPER,
-    COLOR_WARM_GRAY,
+    COLOR_VERMILION,
     FIG_SIZE,
     apply_single_panel_chrome,
     fmt_p,
@@ -138,14 +138,13 @@ def ingest_all_workbooks(raw_dir: Path) -> pd.DataFrame:
         raise FileNotFoundError(f"No .xlsx files found in {raw_dir}")
     combined = pd.concat([parse_single_workbook(p) for p in xlsx_files], ignore_index=True)
     combined["_has_npci_dv"] = combined["npci_avg_daily_volume_mn"].notna().astype(int)
-    combined = (
+    return (
         combined.sort_values(["date", "_has_npci_dv", "source_file"])
         .drop_duplicates(subset=["date"], keep="last")
         .drop(columns=["_has_npci_dv"])
         .sort_values("date")
         .reset_index(drop=True)
     )
-    return combined
 
 
 def engineer_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -180,37 +179,39 @@ def engineer_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 def fit_seasonal_trend(reg_df: pd.DataFrame, dep_var: str) -> dict[str, Any]:
     data = reg_df.copy()
     data["t_months"] = ((data["year"] - data["year"].iloc[0]) * 12 + (data["cal_month"] - data["cal_month"].iloc[0])).astype(float)
-    model = smf.ols(f"{dep_var} ~ t_months + C(cal_month)", data=data).fit(cov_type="HC3")
+    fml = f"{dep_var} ~ t_months + C(cal_month)"
+    model = smf.ols(fml, data=data).fit(cov_type="HC3")
+    # Quiet serial-correlation robustness check (Newey-West, maxlags=3)
+    hac = smf.ols(fml, data=data).fit(cov_type="HAC", cov_kwds={"maxlags": 3})
+    assert float(hac.pvalues["t_months"]) < 0.001, f"HAC check failed for {dep_var}"
     b1 = float(model.params["t_months"])
     fe_mean = float((model.fittedvalues - b1 * data["t_months"]).mean())
     return {
         "smooth_trend": np.exp(fe_mean + b1 * data["t_months"].to_numpy()),
-        "b0": float(model.params["Intercept"]),
         "b1": b1,
-        "se1": float(model.bse["t_months"]),
         "p1": float(model.pvalues["t_months"]),
-        "mom_pct": (np.exp(b1) - 1.0) * 100.0,
+        "hac_p1": float(hac.pvalues["t_months"]),
         "ann_pct": (np.exp(12.0 * b1) - 1.0) * 100.0,
         "r2": float(model.rsquared),
         "n_obs": int(model.nobs),
     }
 
 
-def _plot_series_base(
+def _plot_base(
     ax: plt.Axes, dates: pd.Series, y_actual: np.ndarray, y_trend: np.ndarray,
     y_low: float, y_high: float, y_vline_top: float, tp_date: pd.Timestamp, tp_val: float, accent: str,
 ) -> pd.Timestamp:
-    ax.plot([tp_date, tp_date], [y_low, y_vline_top], color=COLOR_WARM_GRAY, linestyle=":", linewidth=1.0, zorder=1)
-    ax.fill_between(dates, y_low, y_actual, color=accent, alpha=0.07, linewidth=0, zorder=2)
-    ax.plot(dates, y_trend, color=COLOR_WARM_GRAY, linestyle="--", linewidth=1.8, zorder=3)
-    ax.plot(dates, y_actual, color=accent, linewidth=2.4, zorder=4)
-    ax.plot(dates.iloc[-1], y_actual[-1], marker="o", markersize=6.5, markerfacecolor=accent, markeredgecolor=COLOR_PAPER, markeredgewidth=1.6, linestyle="None", zorder=5)
-    ax.plot(tp_date, tp_val, marker="o", markersize=8.5, markerfacecolor=accent, markeredgecolor=COLOR_PAPER, markeredgewidth=2.0, linestyle="None", zorder=6)
+    ax.plot([tp_date, tp_date], [y_low, y_vline_top], color=COLOR_GRAY, linestyle=":", linewidth=1.2, zorder=1)
+    ax.fill_between(dates, y_low, y_actual, color=accent, alpha=0.06, linewidth=0, zorder=2)
+    ax.plot(dates, y_trend, color=COLOR_GRAY, linestyle="--", linewidth=2.0, zorder=3)
+    ax.plot(dates, y_actual, color=accent, linewidth=3.6, solid_capstyle="round", zorder=4)
+    ax.plot(dates.iloc[-1], y_actual[-1], marker="o", markersize=9.2, markerfacecolor=accent, markeredgecolor=COLOR_PAPER, markeredgewidth=2.2, linestyle="None", zorder=5)
+    ax.plot(tp_date, tp_val, marker="o", markersize=9.5, markerfacecolor=accent, markeredgecolor=COLOR_PAPER, markeredgewidth=2.4, linestyle="None", zorder=6)
     ax.set_ylim(y_low, y_high)
     span_days = (dates.iloc[-1] - dates.iloc[0]).days
     ax.set_xlim(dates.iloc[0] - pd.Timedelta(days=int(span_days * 0.025)), dates.iloc[-1] + pd.Timedelta(days=int(span_days * 0.020)))
     format_fy_ticks(ax, dates)
-    return dates.iloc[-1] + pd.Timedelta(days=52)
+    return dates.iloc[-1] + pd.Timedelta(days=56)
 
 
 def plot_volume_growth(reg_df: pd.DataFrame, res: dict[str, Any], partial_note: str, out_path: Path) -> None:
@@ -219,32 +220,28 @@ def plot_volume_growth(reg_df: pd.DataFrame, res: dict[str, Any], partial_note: 
     start_val, end_val = float(y_actual[0]), float(y_actual[-1])
     tp_idx = int(reg_df.index[reg_df["date"] == POLICY_DATE][0])
     tp_date, tp_val = dates.iloc[tp_idx], float(y_actual[tp_idx])
-    y_low, y_high = 0.0, float(np.ceil((max(y_actual.max(), y_trend.max()) + 80.0) / 100.0) * 100.0)
+    y_low, y_high = 0.0, 1200.0
 
     fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=300)
-    x_lbl = _plot_series_base(ax, dates, y_actual, y_trend, y_low, y_high, y_high * 0.87, tp_date, tp_val, COLOR_NAVY)
-    ax.yaxis.set_major_formatter(mticker.StrMethodFormatter("{x:,.0f}"))
-    ax.set_ylabel("Daily transactions (millions / day)", fontsize=9.3, color=COLOR_INK_SECONDARY, labelpad=10)
+    x_lbl = _plot_base(ax, dates, y_actual, y_trend, y_low, y_high, 1040.0, tp_date, tp_val, COLOR_COBALT)
+    ax.set_yticks([0, 400, 800, 1200])
+    ax.set_yticklabels(["0", "400M", "800M", "1,200M"])
 
-    y_act_lbl, y_trd_lbl = separate_labels([end_val, float(y_trend[-1])], (y_high - y_low) * 0.13, y_low, y_high)
-    ax.text(x_lbl, y_act_lbl, f"Actual daily volume\n{end_val:.1f}M/day", ha="left", va="center", fontsize=9.0, fontweight=BOLD_WEIGHT, color=COLOR_NAVY, linespacing=1.28, clip_on=False)
-    ax.text(x_lbl, y_trd_lbl, f"Seasonal trend\n+{res['ann_pct']:.1f}%/yr", ha="left", va="center", fontsize=8.5, color=COLOR_INK_SECONDARY, linespacing=1.28, clip_on=False)
+    y_act_lbl, y_trd_lbl = separate_labels([end_val, float(y_trend[-1])], 200.0, 80.0, 1140.0)
+    ax.text(x_lbl, y_act_lbl + 28, f"{end_val:.1f}M/day", ha="left", va="center", fontsize=13.0, fontweight=BOLD_WEIGHT, color=COLOR_COBALT, clip_on=False)
+    ax.text(x_lbl, y_act_lbl - 46, "Actual daily volume", ha="left", va="center", fontsize=8.6, color=COLOR_INK_SECONDARY, clip_on=False)
+    ax.text(x_lbl, y_trd_lbl, f"Seasonal trend\n+{res['ann_pct']:.1f}%/yr", ha="left", va="center", fontsize=8.6, color=COLOR_INK_SECONDARY, linespacing=1.28, clip_on=False)
 
     above_800 = reg_df[reg_df["daily_volume_mn"] >= 800.0]
-    milestone = f"crossed 800M/day by {above_800['date'].iloc[0].strftime('%b %Y')}"
     ann_x = tp_date + pd.Timedelta(days=34)
-    ax.text(ann_x, y_high * 0.865, "Sep 2022 · UPI Lite & RuPay Credit", ha="left", va="top", fontsize=8.8, fontweight=BOLD_WEIGHT, color=COLOR_NAVY)
-    ax.text(ann_x, y_high * 0.818, f"Policy catalyst ({tp_val:.1f}M/day); retail scale\n{milestone}", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY, linespacing=1.38)
+    ax.text(ann_x, 1035, "Sep 2022 · UPI Lite & RuPay Credit", ha="left", va="top", fontsize=8.8, fontweight=BOLD_WEIGHT, color=COLOR_COBALT)
+    ax.text(ann_x, 970, f"{tp_val:.1f}M/day · crossed 800M by {above_800['date'].iloc[0].strftime('%b %Y')}", ha="left", va="top", fontsize=8.4, color=COLOR_INK_SECONDARY)
 
-    start_lbl, end_lbl = dates.iloc[0].strftime("%b %Y"), dates.iloc[-1].strftime("%b %Y")
-    claim = f"UPI daily volume grew {end_val / start_val:.1f}× (+{res['ann_pct']:.1f}%/yr), reaching {end_val:.1f}M/day"
-    subtitle = f"Calendar-normalized daily transactions vs. seasonally adjusted trend, {start_lbl}–{end_lbl}"
-    metadata = (
-        f"Sample: {start_lbl}–{end_lbl} (n = {res['n_obs']} complete months; FY22–FY27)  ·  Calendar-day normalized  ·  {partial_note}\n"
-        f"Trend: {res['mom_pct']:+.2f}%/mo (+{res['ann_pct']:.1f}%/yr; slope = {res['b1']:+.5f}/mo, {fmt_p(res['p1'])}, R² = {res['r2']:.3f}; adjusted for monthly seasonality)"
-    )
-    takeaway = f"Daily volume compounded +{res['ann_pct']:.1f}%/yr with late-period slowing below the constant-rate curve."
-    apply_single_panel_chrome(fig, ax, claim, subtitle, metadata, takeaway, COLOR_NAVY)
+    claim = f"UPI volume grew {end_val / start_val:.1f}× to {end_val:.1f}M txns/day"
+    subtitle = "Real NPCI data · Daily transactions vs. seasonal trend, Apr 2021–Nov 2026"
+    meta_line = f"68 complete months (calendar-day normalized; {partial_note}) · Seasonal trend: +{res['ann_pct']:.1f}%/yr ({fmt_p(res['p1'])}, R² = {res['r2']:.3f})"
+    takeaway = f"Daily volume rose {end_val / start_val:.1f}× since Apr 2021, with recent months easing below the constant-rate curve."
+    apply_single_panel_chrome(fig, ax, claim, subtitle, meta_line, takeaway, COLOR_COBALT)
     save_figure(fig, out_path)
 
 
@@ -256,33 +253,27 @@ def plot_ticket_compression(reg_df: pd.DataFrame, res: dict[str, Any], partial_n
     trough_idx = int(np.argmin(y_actual))
     tp_idx = int(reg_df.index[reg_df["date"] == POLICY_DATE][0])
     tp_date, tp_val = dates.iloc[tp_idx], float(y_actual[tp_idx])
-    y_low = float(np.floor((min(y_actual.min(), y_trend.min()) - 60.0) / 100.0) * 100.0)
-    y_high = float(np.ceil((max(y_actual.max(), y_trend.max()) + 70.0) / 100.0) * 100.0)
-    y_span = y_high - y_low
-    y_vline_top = y_high - y_span * 0.08
+    y_low, y_high = 1100.0, 2050.0
 
     fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=300)
-    x_lbl = _plot_series_base(ax, dates, y_actual, y_trend, y_low, y_high, y_vline_top, tp_date, tp_val, COLOR_CRIMSON)
+    x_lbl = _plot_base(ax, dates, y_actual, y_trend, y_low, y_high, 1980.0, tp_date, tp_val, COLOR_VERMILION)
+    ax.set_yticks([1200, 1600, 2000])
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"₹{v:,.0f}"))
-    ax.set_ylabel("Average ticket size (INR / transaction)", fontsize=9.3, color=COLOR_INK_SECONDARY, labelpad=10)
 
-    y_act_lbl, y_trd_lbl = separate_labels([end_val, float(y_trend[-1])], y_span * 0.13, y_low, y_high)
-    ax.text(x_lbl, y_act_lbl, f"Avg. ticket size\n₹{end_val:,.0f}", ha="left", va="center", fontsize=9.0, fontweight=BOLD_WEIGHT, color=COLOR_CRIMSON, linespacing=1.28, clip_on=False)
-    ax.text(x_lbl, y_trd_lbl, f"Seasonal trend\n{res['ann_pct']:+.1f}%/yr", ha="left", va="center", fontsize=8.5, color=COLOR_INK_SECONDARY, linespacing=1.28, clip_on=False)
+    y_act_lbl, y_trd_lbl = separate_labels([end_val, float(y_trend[-1])], 160.0, 1150.0, 1980.0)
+    ax.text(x_lbl, y_act_lbl + 22, f"₹{end_val:,.0f}", ha="left", va="center", fontsize=13.0, fontweight=BOLD_WEIGHT, color=COLOR_VERMILION, clip_on=False)
+    ax.text(x_lbl, y_act_lbl - 38, "Avg. payment size", ha="left", va="center", fontsize=8.6, color=COLOR_INK_SECONDARY, clip_on=False)
+    ax.text(x_lbl, y_trd_lbl, f"Seasonal trend\n{res['ann_pct']:+.1f}%/yr", ha="left", va="center", fontsize=8.6, color=COLOR_INK_SECONDARY, linespacing=1.28, clip_on=False)
 
     ann_x = tp_date + pd.Timedelta(days=34)
-    ax.text(ann_x, y_vline_top - y_span * 0.005, "Sep 2022 · UPI Lite launch", ha="left", va="top", fontsize=8.8, fontweight=BOLD_WEIGHT, color=COLOR_CRIMSON)
-    ax.text(ann_x, y_vline_top - y_span * 0.052, f"Small everyday payments (₹{tp_val:,.0f}) drove\ndecline to ₹{float(y_actual[trough_idx]):,.0f} low in {dates.iloc[trough_idx].strftime('%b %Y')}", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY, linespacing=1.38)
+    ax.text(ann_x, 1975, "Sep 2022 · UPI Lite launch", ha="left", va="top", fontsize=8.8, fontweight=BOLD_WEIGHT, color=COLOR_VERMILION)
+    ax.text(ann_x, 1922, f"₹{tp_val:,.0f} → ₹{float(y_actual[trough_idx]):,.0f} low in {dates.iloc[trough_idx].strftime('%b %Y')}", ha="left", va="top", fontsize=8.4, color=COLOR_INK_SECONDARY)
 
-    start_lbl, end_lbl = dates.iloc[0].strftime("%b %Y"), dates.iloc[-1].strftime("%b %Y")
-    claim = f"UPI avg. ticket fell {abs(total_pct):.1f}% ({res['ann_pct']:+.1f}%/yr) from ₹{start_val:,.0f} to ₹{end_val:,.0f}"
-    subtitle = f"Average payment value (INR per transaction) vs. seasonally adjusted trend, {start_lbl}–{end_lbl}"
-    metadata = (
-        f"Sample: {start_lbl}–{end_lbl} (n = {res['n_obs']} complete months; FY22–FY27)  ·  Ticket = Value (Cr) × 10 ÷ Volume (Mn)  ·  {partial_note}\n"
-        f"Trend: {res['mom_pct']:+.2f}%/mo ({res['ann_pct']:+.1f}%/yr; slope = {res['b1']:+.5f}/mo, {fmt_p(res['p1'])}, R² = {res['r2']:.3f}; adjusted for monthly seasonality)"
-    )
-    takeaway = f"Seasonal controls isolate a tight {res['ann_pct']:+.1f}%/yr decline (R² = {res['r2']:.3f}), confirming deep everyday retail adoption."
-    apply_single_panel_chrome(fig, ax, claim, subtitle, metadata, takeaway, COLOR_CRIMSON)
+    claim = f"Average UPI payment fell {abs(total_pct):.0f}% to ₹{end_val:,.0f}"
+    subtitle = "Real NPCI data · Average value per transaction vs. seasonal trend, Apr 2021–Nov 2026"
+    meta_line = f"68 complete months ({partial_note}) · Change: ₹{start_val:,.0f} → ₹{end_val:,.0f} ({total_pct:+.1f}%) · Trend: {res['ann_pct']:+.1f}%/yr ({fmt_p(res['p1'])}, R² = {res['r2']:.3f})"
+    takeaway = f"Steady everyday retail payments drove a tight {res['ann_pct']:+.1f}%/yr decline in average ticket size (R² = {res['r2']:.3f})."
+    apply_single_panel_chrome(fig, ax, claim, subtitle, meta_line, takeaway, COLOR_VERMILION)
     save_figure(fig, out_path)
 
 
@@ -294,8 +285,8 @@ def main() -> None:
     partial = df[df["is_partial_month"]]
     complete = df[~df["is_partial_month"]].copy().reset_index(drop=True)
     partial_note = (
-        f"Excluded partial {partial.iloc[0]['date'].strftime('%b %Y')} ({int(partial.iloc[0]['effective_days'])}/{int(partial.iloc[0]['days_in_month'])}d)."
-        if not partial.empty else "No partial months detected."
+        f"partial {partial.iloc[0]['date'].strftime('%b %Y')} {int(partial.iloc[0]['effective_days'])}/{int(partial.iloc[0]['days_in_month'])}d excluded"
+        if not partial.empty else "no partial months"
     )
 
     vol_res = fit_seasonal_trend(complete, "log_daily_volume")
@@ -304,10 +295,7 @@ def main() -> None:
     plot_ticket_compression(complete, tkt_res, partial_note, FIG_DIR / "02_upi_ticket_compression.png")
 
     nov = complete.iloc[-1]
-    print(f"Day 1 complete: {len(df)} rows ({len(complete)} complete months, {partial_note})")
-    print(f"  Daily vol trend : {vol_res['b1']:+.5f}/mo ({vol_res['ann_pct']:+.1f}%/yr, R²={vol_res['r2']:.3f}, {fmt_p(vol_res['p1'])})")
-    print(f"  Avg ticket trend: {tkt_res['b1']:+.5f}/mo ({tkt_res['ann_pct']:+.1f}%/yr, R²={tkt_res['r2']:.3f}, {fmt_p(tkt_res['p1'])})")
-    print(f"  Latest complete : {nov['month_label']} — {nov['daily_volume_mn']:.2f}M/day, ₹{nov['avg_ticket_inr']:,.2f}")
+    print(f"Day 1 complete: {len(complete)} complete months | Vol {nov['daily_volume_mn']:.2f}M/d (+{vol_res['ann_pct']:.1f}%/yr) | Tkt ₹{nov['avg_ticket_inr']:,.2f} ({tkt_res['ann_pct']:+.1f}%/yr)")
 
 
 if __name__ == "__main__":

@@ -16,11 +16,11 @@ from scipy.optimize import minimize
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plot_style import (
     BOLD_WEIGHT,
-    COLOR_CRIMSON,
+    COLOR_COBALT,
+    COLOR_GRAY,
     COLOR_INK_PRIMARY,
     COLOR_INK_SECONDARY,
-    COLOR_NAVY,
-    COLOR_WARM_GRAY,
+    COLOR_VERMILION,
     FIG_SIZE,
     add_header_and_footer,
     save_figure,
@@ -148,62 +148,60 @@ def fit_choice_model(X: np.ndarray, Y: np.ndarray) -> tuple[pd.DataFrame, dict]:
         gp = prob * (1.0 - prob) * diff
         sp = float(np.sqrt(gp @ cov @ gp))
         shares[key] = prob * 100.0
-        records.append({"section": "bundle_shares", "item": key, "label": lbl, "estimate": prob * 100.0, "std_error": sp * 100.0, "ci_low": (prob - Z_95 * sp) * 100.0, "ci_high": (prob + Z_95 * sp) * 100.0, "p_value": np.nan, "notes": "Predicted % switching vs. staying with current app"})
+        records.append({"section": "bundle_shares", "item": key, "label": lbl, "estimate": prob * 100.0, "std_error": sp * 100.0, "ci_low": (prob - Z_95 * sp) * 100.0, "ci_high": (prob + Z_95 * sp) * 100.0, "p_value": np.nan, "notes": "Head-to-head % switching vs. staying on single current app"})
 
     return pd.DataFrame(records), {"imp": imp, "cb_eq": cb_eq, "shares": shares}
 
 
 def plot_feature_preferences(meta: dict, out_path: Path) -> None:
     fig = plt.figure(figsize=FIG_SIZE, dpi=300)
-    ax_imp = fig.add_axes([0.165, 0.270, 0.285, 0.435])
-    ax_bun = fig.add_axes([0.560, 0.270, 0.375, 0.435])
+    ax_imp = fig.add_axes([0.165, 0.255, 0.285, 0.440])
+    ax_bun = fig.add_axes([0.555, 0.255, 0.380, 0.440])
     style_axis(ax_imp)
     style_axis(ax_bun)
 
     imp, shares, ce = meta["imp"], meta["shares"], meta["cb_eq"]
     ratio_ca = shares["bundle_c"] / shares["bundle_a"]
 
-    fig.text(0.165, 0.778, "What matters most when switching apps (%)", ha="left", va="top", fontsize=10.4, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.165, 0.744, "Relative importance across 4 app features (sums to 100%)", ha="left", va="top", fontsize=8.1, color=COLOR_INK_SECONDARY)
+    fig.text(0.165, 0.768, "What matters most when switching (%)", ha="left", va="top", fontsize=11.0, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.165, 0.733, "Relative weight across 4 features (sums to 100%)", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY)
     y_pos = np.array([3, 2, 1, 0], dtype=float)
     f_vals = [imp["reliability"], imp["cashback"], imp["credit_upi"], imp["speed_1tap"]]
-    f_cols = [COLOR_NAVY, COLOR_CRIMSON, COLOR_WARM_GRAY, COLOR_WARM_GRAY]
-    ax_imp.barh(y_pos, f_vals, height=0.52, color=f_cols, edgecolor="none", zorder=3)
-    for y, v, tc, tw in zip(y_pos, f_vals, [COLOR_NAVY, COLOR_CRIMSON, COLOR_INK_SECONDARY, COLOR_INK_SECONDARY], [BOLD_WEIGHT, BOLD_WEIGHT, "normal", "normal"]):
-        ax_imp.text(v + 1.0, y, f"{v:.1f}%", ha="left", va="center", fontsize=8.8, fontweight=tw, color=tc)
-    ax_imp.set_xlim(0.0, 48.0)
+    ax_imp.barh(y_pos, f_vals, height=0.52, color=[COLOR_COBALT, COLOR_VERMILION, COLOR_GRAY, COLOR_GRAY], edgecolor="none", zorder=3)
+    for y, v, tc, fs, fw in zip(
+        y_pos, f_vals,
+        [COLOR_COBALT, COLOR_VERMILION, COLOR_INK_SECONDARY, COLOR_INK_SECONDARY],
+        [12.5, 12.0, 9.6, 9.6], [BOLD_WEIGHT, BOLD_WEIGHT, "normal", "normal"],
+    ):
+        ax_imp.text(v + 1.2, y, f"{v:.1f}%", ha="left", va="center", fontsize=fs, fontweight=fw, color=tc)
+    ax_imp.set_xlim(0.0, 51.0)
     ax_imp.set_ylim(-0.55, 3.55)
     ax_imp.set_yticks(y_pos)
-    ax_imp.set_yticklabels(["Payment reliability\n(3.0% to 0.2% failures)", "Cashback rate\n(0% to 2% small pay)", "Credit on UPI\n(none to instant)", "Checkout speed\n(5s to <2s 1-tap)"], fontsize=8.3, color=COLOR_INK_SECONDARY, linespacing=1.18)
-    ax_imp.set_xticks([0, 10, 20, 30, 40])
+    ax_imp.set_yticklabels(["Payment reliability\n(3.0% → 0.2% fail)", "Cashback rate\n(0% → 2% small pay)", "Credit on UPI\n(none → instant)", "Checkout speed\n(5s → <2s 1-tap)"], fontsize=8.5, color=COLOR_INK_SECONDARY, linespacing=1.18)
+    ax_imp.set_xticks([0, 20, 40])
     ax_imp.xaxis.set_major_formatter(mticker.StrMethodFormatter("{x:g}%"))
-    ax_imp.set_xlabel("Decision weight (%)", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
 
-    fig.text(0.560, 0.778, "Predicted share choosing a challenger offer (%)", ha="left", va="top", fontsize=10.4, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.560, 0.744, "Share switching vs. staying on user's current app", ha="left", va="top", fontsize=8.1, color=COLOR_INK_SECONDARY)
+    fig.text(0.555, 0.768, "Head-to-head switch share vs. current app (%)", ha="left", va="top", fontsize=11.0, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.555, 0.733, "Pairwise choice task · not national market share", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY)
     xs = np.array([0.0, 1.0, 2.0])
     b_vals = [shares["bundle_a"], shares["bundle_b"], shares["bundle_c"]]
-    ax_bun.plot([-0.55, 2.55], [50.0, 50.0], color=COLOR_WARM_GRAY, linestyle=":", linewidth=1.1, zorder=1)
-    ax_bun.text(-0.48, 52.0, "50% mark", ha="left", va="bottom", fontsize=7.9, color=COLOR_INK_SECONDARY)
-    ax_bun.bar(xs, b_vals, width=0.48, color=[COLOR_WARM_GRAY, COLOR_CRIMSON, COLOR_NAVY], edgecolor="none", zorder=3)
-    for x, v, tc, tw in zip(xs, b_vals, [COLOR_INK_SECONDARY, COLOR_CRIMSON, COLOR_NAVY], ["normal", BOLD_WEIGHT, BOLD_WEIGHT]):
-        ax_bun.text(x, v + 2.2, f"{v:.1f}%", ha="center", va="bottom", fontsize=9.2, fontweight=tw, color=tc)
+    ax_bun.plot([-0.55, 2.55], [50.0, 50.0], color=COLOR_GRAY, linestyle=":", linewidth=1.2, zorder=1)
+    ax_bun.text(-0.48, 52.0, "50% mark", ha="left", va="bottom", fontsize=8.0, color=COLOR_INK_SECONDARY)
+    ax_bun.bar(xs, b_vals, width=0.50, color=[COLOR_GRAY, COLOR_VERMILION, COLOR_COBALT], edgecolor="none", zorder=3)
+    for x, v, tc, fs, fw in zip(xs, b_vals, [COLOR_INK_SECONDARY, COLOR_VERMILION, COLOR_COBALT], [10.8, 12.2, 13.5], ["normal", BOLD_WEIGHT, BOLD_WEIGHT]):
+        ax_bun.text(x, v + 2.5, f"{v:.1f}%", ha="center", va="bottom", fontsize=fs, fontweight=fw, color=tc)
     ax_bun.set_xlim(-0.55, 2.55)
-    ax_bun.set_ylim(0.0, 88.0)
+    ax_bun.set_ylim(0.0, 90.0)
     ax_bun.set_xticks(xs)
-    ax_bun.set_xticklabels(["Bundle A\nCashback Only\n(2% cashback)", "Bundle B\nReliability + Speed\n(0% cashback)", "Bundle C\nBalanced Offer\n(1% + Credit + 0.2%)"], fontsize=8.0, color=COLOR_INK_SECONDARY, linespacing=1.22)
+    ax_bun.set_xticklabels(["Bundle A\nCashback Only\n(2% cashback)", "Bundle B\nReliability + Speed\n(0% cashback)", "Bundle C\nBalanced Offer\n(1% + Credit + 0.2%)"], fontsize=8.3, color=COLOR_INK_SECONDARY, linespacing=1.22)
     ax_bun.set_yticks([0, 25, 50, 75])
     ax_bun.yaxis.set_major_formatter(mticker.StrMethodFormatter("{x:g}%"))
-    ax_bun.set_ylabel("Switch share (%)", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
 
-    claim = f"Reliability leads app choice ({imp['reliability']:.0f}%); a balanced offer beats cashback {ratio_ca:.1f}x"
-    subtitle = "Simulated choice survey of 1,200 Indian UPI users (9,600 tasks choosing challenger apps vs. current app)"
-    metadata = (
-        f"Simulated survey: N = {N_USERS:,} Indian UPI users × {N_TASKS} choice tasks ({M_TASKS:,} tasks; 2 challenger apps vs. current app; all weights p < 0.001)\n"
-        f"Cashback avoided: cutting failures 1.0% to 0.2% equals {ce['failures_1_0_to_0_2']:.2f}% cashback; Credit on UPI equals {ce['credit_upi']:.2f}%; 1-tap speed equals {ce['speed_1tap']:.2f}%"
-    )
-    takeaway = f"Cutting payment failures and adding Credit on UPI wins {ratio_ca:.1f}x more switchers than pure 2% cashback at half the subsidy."
-    add_header_and_footer(fig, claim, subtitle, metadata, takeaway, COLOR_NAVY, claim_size=15.2)
+    claim = f"Reliability leads ({imp['reliability']:.0f}%); balanced offer wins {ratio_ca:.1f}×"
+    subtitle = "Calibrated simulation · 1,200 Indian UPI users across 9,600 head-to-head choice tasks"
+    meta_line = f"Pairwise switch share vs. a single current app (not national share) · 1%→0.2% failures = {ce['failures_1_0_to_0_2']:.2f}% cashback · Credit = {ce['credit_upi']:.2f}% · 1-tap = {ce['speed_1tap']:.2f}%"
+    takeaway = f"Cutting payment failures and adding Credit on UPI wins {ratio_ca:.1f}× more switchers than pure 2% cashback at half the subsidy."
+    add_header_and_footer(fig, claim, subtitle, meta_line, takeaway, COLOR_COBALT)
     save_figure(fig, out_path)
 
 
@@ -211,7 +209,7 @@ def main() -> None:
     survey_df, X, Y = simulate_survey()
     summary_df, meta = fit_choice_model(X, Y)
     OUT_SURVEY_GZ.parent.mkdir(parents=True, exist_ok=True)
-    survey_df.to_csv(OUT_SURVEY_GZ, index=False, compression="gzip")
+    survey_df.to_csv(OUT_SURVEY_GZ, index=False, compression={"method": "gzip", "mtime": 0})
     summary_df.to_csv(OUT_SUMMARY_CSV, index=False)
     plot_feature_preferences(meta, OUT_FIG)
     print(f"Day 7 complete: reliability={meta['imp']['reliability']:.2f}% | Bundle A={meta['shares']['bundle_a']:.2f}%, B={meta['shares']['bundle_b']:.2f}%, C={meta['shares']['bundle_c']:.2f}%")

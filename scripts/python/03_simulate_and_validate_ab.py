@@ -16,13 +16,13 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plot_style import (
     BOLD_WEIGHT,
-    COLOR_CRIMSON,
+    COLOR_COBALT,
     COLOR_DIVIDER,
+    COLOR_GRAY,
     COLOR_INK_PRIMARY,
     COLOR_INK_SECONDARY,
-    COLOR_NAVY,
     COLOR_PAPER,
-    COLOR_WARM_GRAY,
+    COLOR_VERMILION,
     FIG_SIZE,
     add_header_and_footer,
     fmt_p,
@@ -139,7 +139,7 @@ def run_diagnostics(users: pd.DataFrame, panel: pd.DataFrame) -> tuple[dict, pd.
 
     ctrl = users[users["arm"] == "Control"]
     balance_rows = []
-    for metric, label in BASELINE_METRICS:
+    for metric, _ in BASELINE_METRICS:
         c_vals = ctrl[metric].dropna().to_numpy(float)
         for arm in ("Cashback Nudge", "Credit on UPI"):
             t_vals = users.loc[users["arm"] == arm, metric].dropna().to_numpy(float)
@@ -195,8 +195,8 @@ def run_diagnostics(users: pd.DataFrame, panel: pd.DataFrame) -> tuple[dict, pd.
 
 def plot_setup_and_balance(summary: dict, balance_df: pd.DataFrame, out_path: Path) -> None:
     fig = plt.figure(figsize=FIG_SIZE, dpi=300)
-    ax_pow = fig.add_axes([0.082, 0.245, 0.305, 0.480])
-    ax_bal = fig.add_axes([0.635, 0.245, 0.305, 0.480])
+    ax_pow = fig.add_axes([0.075, 0.240, 0.310, 0.465])
+    ax_bal = fig.add_axes([0.625, 0.240, 0.315, 0.465])
     style_axis(ax_pow)
     style_axis(ax_bal)
 
@@ -206,65 +206,62 @@ def plot_setup_and_balance(summary: dict, balance_df: pd.DataFrame, out_path: Pa
     n_simple = 2.0 * (summary["z_sum"] ** 2) * summary["var0"] / (deltas ** 2)
     n_adj = 2.0 * (summary["z_sum"] ** 2) * summary["var_adj"] / (deltas ** 2)
 
-    fig.text(0.082, 0.778, "Users needed per group", ha="left", va="top", fontsize=10.6, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.082, 0.745, "80% power, two comparisons vs. Control", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY)
-    ax_pow.plot([1.38, 6.12], [TARGET_PER_GROUP, TARGET_PER_GROUP], color=COLOR_WARM_GRAY, linestyle=":", linewidth=1.1, zorder=1)
-    ax_pow.text(6.04, TARGET_PER_GROUP + 400, "Our sample: 5,000 / group", ha="right", va="bottom", fontsize=8.0, color=COLOR_INK_SECONDARY)
-    ax_pow.fill_between(lifts, 0.0, n_adj, color=COLOR_NAVY, alpha=0.07, linewidth=0, zorder=2)
-    ax_pow.plot(lifts, n_simple, color=COLOR_WARM_GRAY, linestyle="--", linewidth=2.0, zorder=3)
-    ax_pow.plot(lifts, n_adj, color=COLOR_NAVY, linewidth=2.4, zorder=4)
-    ax_pow.plot(summary["mde_simple_pct"], TARGET_PER_GROUP, marker="o", markersize=6.2, markerfacecolor=COLOR_INK_SECONDARY, markeredgecolor=COLOR_PAPER, markeredgewidth=1.6, linestyle="None", zorder=5)
-    ax_pow.plot(summary["mde_adj_pct"], TARGET_PER_GROUP, marker="o", markersize=6.8, markerfacecolor=COLOR_NAVY, markeredgecolor=COLOR_PAPER, markeredgewidth=1.7, linestyle="None", zorder=6)
-    ax_pow.text(6.00, 13_550, "Smallest lift at 5,000 / group", ha="right", va="top", fontsize=8.4, fontweight=BOLD_WEIGHT, color=COLOR_NAVY)
-    ax_pow.text(6.00, 12_350, f"Baseline-controlled: {summary['mde_adj_pct']:.1f}% lift\nSimple A/B test: {summary['mde_simple_pct']:.1f}% lift\n(-{var_red:.0f}% fewer users needed)", ha="right", va="top", fontsize=8.0, color=COLOR_INK_SECONDARY, linespacing=1.42)
+    fig.text(0.075, 0.768, "Users needed per group", ha="left", va="top", fontsize=11.0, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.075, 0.733, "80% power · two comparisons vs. Control", ha="left", va="top", fontsize=8.4, color=COLOR_INK_SECONDARY)
+    ax_pow.plot([1.38, 6.12], [TARGET_PER_GROUP, TARGET_PER_GROUP], color=COLOR_GRAY, linestyle=":", linewidth=1.2, zorder=1)
+    ax_pow.text(6.04, TARGET_PER_GROUP + 380, "5,000 / group", ha="right", va="bottom", fontsize=8.2, color=COLOR_INK_SECONDARY)
+    ax_pow.fill_between(lifts, 0.0, n_adj, color=COLOR_COBALT, alpha=0.06, linewidth=0, zorder=2)
+    ax_pow.plot(lifts, n_simple, color=COLOR_GRAY, linestyle="--", linewidth=2.2, zorder=3)
+    ax_pow.plot(lifts, n_adj, color=COLOR_COBALT, linewidth=3.5, solid_capstyle="round", zorder=4)
+    ax_pow.plot(summary["mde_simple_pct"], TARGET_PER_GROUP, marker="o", markersize=8.0, markerfacecolor=COLOR_INK_SECONDARY, markeredgecolor=COLOR_PAPER, markeredgewidth=2.0, linestyle="None", zorder=5)
+    ax_pow.plot(summary["mde_adj_pct"], TARGET_PER_GROUP, marker="o", markersize=9.0, markerfacecolor=COLOR_COBALT, markeredgecolor=COLOR_PAPER, markeredgewidth=2.2, linestyle="None", zorder=6)
 
-    lbl_ys = separate_labels([float(n_simple[-1]), float(n_adj[-1])], 1250.0, 460.0, 3500.0)
-    ax_pow.text(6.18, lbl_ys[0], "Simple A/B test", ha="left", va="center", fontsize=8.1, color=COLOR_INK_SECONDARY, clip_on=False)
-    ax_pow.text(6.18, lbl_ys[1], "Baseline-controlled", ha="left", va="center", fontsize=8.2, fontweight=BOLD_WEIGHT, color=COLOR_NAVY, clip_on=False)
+    ax_pow.text(6.00, 13_400, f"-{var_red:.0f}% users", ha="right", va="top", fontsize=13.5, fontweight=BOLD_WEIGHT, color=COLOR_COBALT)
+    ax_pow.text(6.00, 11_650, f"At 5,000/group: detects\n{summary['mde_adj_pct']:.1f}% lift vs. {summary['mde_simple_pct']:.1f}% simple", ha="right", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY, linespacing=1.38)
+
+    lbl_ys = separate_labels([float(n_simple[-1]), float(n_adj[-1])], 1450.0, 500.0, 3500.0)
+    ax_pow.text(6.20, lbl_ys[0], "Simple A/B", ha="left", va="center", fontsize=8.4, color=COLOR_INK_SECONDARY, clip_on=False)
+    ax_pow.text(6.20, lbl_ys[1], "Baseline-controlled", ha="left", va="center", fontsize=8.5, fontweight=BOLD_WEIGHT, color=COLOR_COBALT, clip_on=False)
     ax_pow.set_xlim(1.38, 6.12)
-    ax_pow.set_ylim(0.0, 16500.0)
-    ax_pow.set_xticks([1.5, 2.0, 3.0, 4.0, 5.0, 6.0])
+    ax_pow.set_ylim(0.0, 16000.0)
+    ax_pow.set_xticks([1.5, 3.0, 4.5, 6.0])
     ax_pow.xaxis.set_major_formatter(mticker.StrMethodFormatter("{x:g}%"))
-    ax_pow.yaxis.set_major_formatter(mticker.StrMethodFormatter("{x:,.0f}"))
+    ax_pow.set_yticks([0, 5000, 10000, 15000])
+    ax_pow.set_yticklabels(["0", "5k", "10k", "15k"])
     ax_pow.set_xlabel("Target lift in 4-week transactions (%)", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
-    ax_pow.set_ylabel("Users per group", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
 
-    fig.text(0.635, 0.778, "Pre-test group balance", ha="left", va="top", fontsize=10.6, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.635, 0.745, "●", ha="left", va="top", fontsize=8.2, color=COLOR_NAVY)
-    fig.text(0.648, 0.745, "Cashback vs. Control", ha="left", va="top", fontsize=8.2, color=COLOR_INK_SECONDARY)
-    fig.text(0.790, 0.745, "●", ha="left", va="top", fontsize=8.2, color=COLOR_CRIMSON)
-    fig.text(0.803, 0.745, "Credit on UPI vs. Control", ha="left", va="top", fontsize=8.2, color=COLOR_INK_SECONDARY)
+    fig.text(0.625, 0.768, "Pre-test group balance", ha="left", va="top", fontsize=11.0, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.625, 0.733, "●", ha="left", va="top", fontsize=8.4, color=COLOR_COBALT)
+    fig.text(0.639, 0.733, "Cashback vs. Control", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY)
+    fig.text(0.785, 0.733, "●", ha="left", va="top", fontsize=8.4, color=COLOR_VERMILION)
+    fig.text(0.799, 0.733, "Credit vs. Control", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY)
 
     ax_bal.set_xlim(-0.125, 0.125)
     ax_bal.set_ylim(-0.55, 3.92)
-    ax_bal.plot([0.0, 0.0], [-0.55, 3.45], color=COLOR_DIVIDER, linewidth=1.0, zorder=1)
+    ax_bal.plot([0.0, 0.0], [-0.55, 3.45], color=COLOR_DIVIDER, linewidth=1.1, zorder=1)
     for lim, ha, tx in ((-0.10, "left", "−0.10 limit"), (0.10, "right", "0.10 limit")):
-        ax_bal.plot([lim, lim], [-0.55, 3.45], color=COLOR_WARM_GRAY, linestyle=":", linewidth=1.1, zorder=1)
-        ax_bal.text(lim * 0.97, 3.35, tx, ha=ha, va="top", fontsize=7.7, color=COLOR_INK_SECONDARY)
-    ax_bal.text(0.0, 3.72, f"Random split check: {fmt_p(p_split)}  ·  Max |diff| = {max_smd:.3f} (all < 0.10)", ha="center", va="center", fontsize=8.0, color=COLOR_INK_SECONDARY)
+        ax_bal.plot([lim, lim], [-0.55, 3.45], color=COLOR_GRAY, linestyle=":", linewidth=1.2, zorder=1)
+        ax_bal.text(lim * 0.96, 3.36, tx, ha=ha, va="top", fontsize=7.9, color=COLOR_INK_SECONDARY)
+    ax_bal.text(0.0, 3.72, f"Split check {fmt_p(p_split)}  ·  Max |diff| = {max_smd:.3f} (< 0.10)", ha="center", va="center", fontsize=8.3, color=COLOR_INK_SECONDARY)
 
-    y_positions = [3, 2, 1, 0]
-    for y_pos, (metric, _) in zip(y_positions, BASELINE_METRICS):
+    for y_pos, (metric, _) in zip((3, 2, 1, 0), BASELINE_METRICS):
         sub = balance_df[balance_df["metric"] == metric]
-        for arm, off, col in (("Cashback Nudge", 0.13, COLOR_NAVY), ("Credit on UPI", -0.13, COLOR_CRIMSON)):
+        for arm, off, col in (("Cashback Nudge", 0.13, COLOR_COBALT), ("Credit on UPI", -0.13, COLOR_VERMILION)):
             val = float(sub.loc[sub["arm"] == arm, "smd"].iloc[0])
-            ax_bal.plot([0.0, val], [y_pos + off, y_pos + off], color=col, linewidth=1.4, alpha=0.65, zorder=2)
-            ax_bal.plot(val, y_pos + off, marker="o", markersize=7.0, markerfacecolor=col, markeredgecolor=COLOR_PAPER, markeredgewidth=1.5, linestyle="None", zorder=4)
+            ax_bal.plot([0.0, val], [y_pos + off, y_pos + off], color=col, linewidth=2.2, alpha=0.80, zorder=2)
+            ax_bal.plot(val, y_pos + off, marker="o", markersize=9.0, markerfacecolor=col, markeredgecolor=COLOR_PAPER, markeredgewidth=2.0, linestyle="None", zorder=4)
 
-    ax_bal.set_yticks(y_positions)
-    ax_bal.set_yticklabels([lbl for _, lbl in BASELINE_METRICS], fontsize=8.4, color=COLOR_INK_SECONDARY, linespacing=1.18)
-    ax_bal.set_xticks([-0.10, -0.05, 0.00, 0.05, 0.10])
-    ax_bal.set_xticklabels(["−0.10", "−0.05", "0.00", "+0.05", "+0.10"])
-    ax_bal.set_xlabel("Standardized mean difference vs. Control", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
+    ax_bal.set_yticks([3, 2, 1, 0])
+    ax_bal.set_yticklabels([lbl for _, lbl in BASELINE_METRICS], fontsize=8.6, color=COLOR_INK_SECONDARY, linespacing=1.18)
+    ax_bal.set_xticks([-0.10, 0.00, 0.10])
+    ax_bal.set_xticklabels(["−0.10", "0.00", "+0.10"])
+    ax_bal.set_xlabel("Standardized difference vs. Control", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
 
-    claim = f"Baseline history cuts sample need by {var_red:.0f}%; all groups are balanced"
-    subtitle = f"A/B setup for 15,000 simulated active UPI users (5,000/group target; anchored to INR {summary['pre_avg_tkt']:,.0f} avg ticket)"
-    metadata = (
-        f"Simulated data: N = {N_USERS:,} active UPI users ({counts[0]:,} Control · {counts[1]:,} Cashback · {counts[2]:,} Credit on UPI; 10 weeks; pre-test avg ticket INR {summary['pre_avg_tkt']:,.0f})\n"
-        f"Power check: 80% power, alpha = 0.025 (two comparisons vs. Control) · Pre/post correlation r = {summary['r_corr']:.2f} · Sample size reduction: {var_red:.1f}%"
-    )
-    takeaway = f"Groups are balanced across all baselines (max diff {max_smd:.3f} < 0.10), and baseline history halves required sample size."
-    add_header_and_footer(fig, claim, subtitle, metadata, takeaway, COLOR_NAVY, claim_size=15.5)
+    claim = "Past activity halves sample need; groups match"
+    subtitle = f"Calibrated simulation · 15,000 active UPI users (5,000/group target; ₹{summary['pre_avg_tkt']:,.0f} pre-test avg ticket)"
+    meta_line = f"{counts[0]:,} Control · {counts[1]:,} Cashback · {counts[2]:,} Credit on UPI · r = {summary['r_corr']:.2f} cuts variance {var_red:.1f}% (regression adjusts for minor multi-app gap)"
+    takeaway = f"All pre-test metrics stay under the 0.10 balance limit (max {max_smd:.3f}), and baseline control cuts sample need by {var_red:.0f}%."
+    add_header_and_footer(fig, claim, subtitle, meta_line, takeaway, COLOR_COBALT)
     save_figure(fig, out_path)
 
 
@@ -273,10 +270,10 @@ def main() -> None:
     summary, balance_df, diag_df = run_diagnostics(users, panel)
     OUT_USERS_CSV.parent.mkdir(parents=True, exist_ok=True)
     users.to_csv(OUT_USERS_CSV, index=False)
-    panel.to_csv(OUT_PANEL_GZ, index=False, compression="gzip")
+    panel.to_csv(OUT_PANEL_GZ, index=False, compression={"method": "gzip", "mtime": 0})
     diag_df.to_csv(OUT_DIAG_CSV, index=False)
     plot_setup_and_balance(summary, balance_df, OUT_FIG)
-    print(f"Day 5 complete: counts={summary['counts']} ({fmt_p(summary['p_split'])}) | max|diff|={summary['max_abs_smd']:.4f} | r={summary['r_corr']:.4f} | MDE={summary['mde_adj_pct']:.2f}% vs {summary['mde_simple_pct']:.2f}%")
+    print(f"Day 5 complete: counts={summary['counts']} ({fmt_p(summary['p_split'])}) | max|diff|={summary['max_abs_smd']:.4f} | r={summary['r_corr']:.4f}")
 
 
 if __name__ == "__main__":
