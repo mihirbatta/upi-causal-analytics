@@ -17,13 +17,13 @@ from scipy import stats
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plot_style import (
     BOLD_WEIGHT,
-    COLOR_CRIMSON,
+    COLOR_COBALT,
     COLOR_DIVIDER,
+    COLOR_GRAY,
     COLOR_INK_PRIMARY,
     COLOR_INK_SECONDARY,
-    COLOR_NAVY,
     COLOR_PAPER,
-    COLOR_WARM_GRAY,
+    COLOR_VERMILION,
     FIG_SIZE,
     add_header_and_footer,
     save_figure,
@@ -107,20 +107,33 @@ def compute_all_results(users: pd.DataFrame, panel: pd.DataFrame) -> tuple[pd.Da
     cr_hv6 = cr_hv4 + get_adj("post_2w_high_spend_inr", "Credit on UPI")
 
     ue_rows = [
-        {"section": "unit_economics", "subgroup": "All users", "period": "Weeks 1-4", "outcome": "cost_per_incremental_txn_inr", "outcome_label": "Stylized cost per extra txn (INR)", "method": "stylized_assumption", "arm": "Cashback Nudge", "control_mean": np.nan, "estimate": cb_cost / cb_inc4, "se_hc3": np.nan, "ci_low": np.nan, "ci_high": np.nan, "lift_pct": np.nan, "ci_low_pct": np.nan, "ci_high_pct": np.nan, "p_value": np.nan, "r_squared": np.nan, "retention_ratio_pct": np.nan, "notes": f"INR {CASHBACK_COST_PER_SMALL_TXN_INR:.2f} x {cb_small:.2f} small txns = INR {cb_cost:.2f}/user; +{cb_inc4:.2f} extra txns; 6w cost/txn=INR {cb_cost / cb_inc6:.2f}; net_4w=INR {-cb_cost:.2f}/user"},
-        {"section": "unit_economics", "subgroup": "All users", "period": "Weeks 1-4", "outcome": "cost_per_incremental_txn_inr", "outcome_label": "Stylized cost per extra txn (INR)", "method": "stylized_assumption", "arm": "Credit on UPI", "control_mean": np.nan, "estimate": CREDIT_PROMPT_COST_PER_USER_INR / cr_inc4, "se_hc3": np.nan, "ci_low": np.nan, "ci_high": np.nan, "lift_pct": np.nan, "ci_low_pct": np.nan, "ci_high_pct": np.nan, "p_value": np.nan, "r_squared": np.nan, "retention_ratio_pct": np.nan, "notes": f"INR {CREDIT_PROMPT_COST_PER_USER_INR:.2f}/user ops cost; +{cr_inc4:.2f} extra txns; 0.40% yield on +INR {cr_hv4:,.0f} = INR {cr_hv4 * CREDIT_NET_YIELD_RATE:.2f}; net_4w=+INR {cr_hv4 * CREDIT_NET_YIELD_RATE - CREDIT_PROMPT_COST_PER_USER_INR:.2f}/user; net_6w=+INR {cr_hv6 * CREDIT_NET_YIELD_RATE - CREDIT_PROMPT_COST_PER_USER_INR:.2f}/user"},
+        {"section": "unit_economics", "subgroup": "All users", "period": "Weeks 1-4", "outcome": "cost_per_incremental_txn_inr", "outcome_label": "Stylized cost per extra txn (INR)", "method": "stylized_assumption", "arm": "Cashback Nudge", "control_mean": np.nan, "estimate": cb_cost / cb_inc4, "se_hc3": np.nan, "ci_low": np.nan, "ci_high": np.nan, "lift_pct": np.nan, "ci_low_pct": np.nan, "ci_high_pct": np.nan, "p_value": np.nan, "r_squared": np.nan, "retention_ratio_pct": np.nan, "notes": f"Illustrative: INR {CASHBACK_COST_PER_SMALL_TXN_INR:.2f} x {cb_small:.2f} small txns = INR {cb_cost:.2f}/user; +{cb_inc4:.2f} extra txns; 6w cost/txn=INR {cb_cost / cb_inc6:.2f}; net_4w=INR {-cb_cost:.2f}/user"},
+        {"section": "unit_economics", "subgroup": "All users", "period": "Weeks 1-4", "outcome": "cost_per_incremental_txn_inr", "outcome_label": "Stylized cost per extra txn (INR)", "method": "stylized_assumption", "arm": "Credit on UPI", "control_mean": np.nan, "estimate": CREDIT_PROMPT_COST_PER_USER_INR / cr_inc4, "se_hc3": np.nan, "ci_low": np.nan, "ci_high": np.nan, "lift_pct": np.nan, "ci_low_pct": np.nan, "ci_high_pct": np.nan, "p_value": np.nan, "r_squared": np.nan, "retention_ratio_pct": np.nan, "notes": f"Illustrative: INR {CREDIT_PROMPT_COST_PER_USER_INR:.2f}/user ops cost; +{cr_inc4:.2f} extra txns; 0.40% yield on +INR {cr_hv4:,.0f} = INR {cr_hv4 * CREDIT_NET_YIELD_RATE:.2f}; net_4w=+INR {cr_hv4 * CREDIT_NET_YIELD_RATE - CREDIT_PROMPT_COST_PER_USER_INR:.2f}/user; net_6w=+INR {cr_hv6 * CREDIT_NET_YIELD_RATE - CREDIT_PROMPT_COST_PER_USER_INR:.2f}/user"},
     ]
     summary_df = pd.concat([summary_df, pd.DataFrame(ue_rows)], ignore_index=True)
 
-    panel_u = panel.merge(users[["user_id", *sub_covars]], on="user_id", how="inner")
+    # Use leave-one-week-out pre-test covariates in Weeks -4..-1 to eliminate same-week conditioning
+    pre_hv = panel[panel["period"] == "pre"].groupby("user_id", as_index=False)["spend_high_inr"].sum().rename(columns={"spend_high_inr": "pre_30d_high_spend_inr"})
+    panel_u = panel.merge(users[["user_id", *sub_covars, "pre_30d_spend_inr"]], on="user_id", how="inner").merge(pre_hv, on="user_id", how="inner")
+
     weekly_rows = []
     for w in (-4, -3, -2, -1, 1, 2, 3, 4, 5, 6):
-        dw = panel_u[panel_u["week_num"] == w]
+        dw = panel_u[panel_u["week_num"] == w].copy()
         period = str(dw["period"].iloc[0])
+        if w < 0:
+            dw["cov_txns"] = dw["pre_30d_txns"] - dw["txns_total"]
+            dw["cov_spend"] = dw["pre_30d_spend_inr"] - dw["spend_total_inr"]
+            dw["cov_hv"] = dw["pre_30d_high_spend_inr"] - dw["spend_high_inr"]
+            dw["cov_tkt"] = np.where(dw["cov_txns"] > 0, dw["cov_spend"] / dw["cov_txns"], dw["pre_30d_avg_ticket"])
+            dw["cov_hv_share"] = np.where(dw["cov_spend"] > 0, dw["cov_hv"] / dw["cov_spend"], 0.0)
+            adj_rhs = "cov_txns + cov_tkt + cov_hv_share + multi_app_user"
+        else:
+            adj_rhs = " + ".join(COVARIATES)
+
         for col in ("txns_total", "spend_high_inr"):
             cm = float(dw.loc[dw["arm"] == "Control", col].mean())
             ms = smf.ols(f'{col} ~ C(arm, Treatment(reference="Control"))', data=dw).fit(cov_type="HC3")
-            ma = smf.ols(f'{col} ~ C(arm, Treatment(reference="Control")) + ' + " + ".join(COVARIATES), data=dw).fit(cov_type="HC3")
+            ma = smf.ols(f'{col} ~ C(arm, Treatment(reference="Control")) + {adj_rhs}', data=dw).fit(cov_type="HC3")
             for arm in TREATMENT_ARMS:
                 term = f'C(arm, Treatment(reference="Control"))[T.{arm}]'
                 se_e, ss = float(ms.params[term]), float(ms.bse[term])
@@ -149,73 +162,72 @@ def compute_all_results(users: pd.DataFrame, panel: pd.DataFrame) -> tuple[pd.Da
 
 def plot_results_and_retention(summary_df: pd.DataFrame, weekly_df: pd.DataFrame, meta: dict, out_path: Path) -> None:
     fig = plt.figure(figsize=FIG_SIZE, dpi=300)
-    ax_lift = fig.add_axes([0.122, 0.245, 0.312, 0.475])
-    ax_wk = fig.add_axes([0.518, 0.245, 0.287, 0.475])
+    ax_lift = fig.add_axes([0.125, 0.240, 0.305, 0.460])
+    ax_wk = fig.add_axes([0.505, 0.240, 0.295, 0.460])
     style_axis(ax_lift)
     style_axis(ax_wk)
 
-    fig.text(0.122, 0.778, "4-week lift vs. Control (%)", ha="left", va="top", fontsize=10.6, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.122, 0.745, "●", ha="left", va="top", fontsize=8.0, color=COLOR_NAVY)
-    fig.text(0.135, 0.745, "Cashback", ha="left", va="top", fontsize=8.1, color=COLOR_INK_SECONDARY)
-    fig.text(0.205, 0.745, "●", ha="left", va="top", fontsize=8.0, color=COLOR_CRIMSON)
-    fig.text(0.218, 0.745, "Credit on UPI", ha="left", va="top", fontsize=8.1, color=COLOR_INK_SECONDARY)
-    fig.add_artist(mlines.Line2D([0.308, 0.324], [0.7375, 0.7375], transform=fig.transFigure, color=COLOR_WARM_GRAY, linewidth=5.0, solid_capstyle="round", clip_on=False))
-    fig.text(0.330, 0.745, "Simple A/B 95% CI", ha="left", va="top", fontsize=8.0, color=COLOR_INK_SECONDARY)
+    fig.text(0.125, 0.768, "4-week lift vs. Control (%)", ha="left", va="top", fontsize=11.0, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.125, 0.733, "●", ha="left", va="top", fontsize=8.2, color=COLOR_COBALT)
+    fig.text(0.138, 0.733, "Cashback", ha="left", va="top", fontsize=8.2, color=COLOR_INK_SECONDARY)
+    fig.text(0.208, 0.733, "●", ha="left", va="top", fontsize=8.2, color=COLOR_VERMILION)
+    fig.text(0.221, 0.733, "Credit", ha="left", va="top", fontsize=8.2, color=COLOR_INK_SECONDARY)
+    fig.add_artist(mlines.Line2D([0.272, 0.290], [0.7255, 0.7255], transform=fig.transFigure, color=COLOR_GRAY, linewidth=5.5, solid_capstyle="round", clip_on=False))
+    fig.text(0.296, 0.733, "Simple 95% CI", ha="left", va="top", fontsize=8.1, color=COLOR_INK_SECONDARY)
 
-    ax_lift.set_xlim(-6.5, 43.5)
+    ax_lift.set_xlim(-6.5, 45.5)
     ax_lift.set_ylim(-0.52, 1.52)
-    ax_lift.plot([0.0, 0.0], [-0.52, 1.52], color=COLOR_DIVIDER, linewidth=1.0, zorder=1)
+    ax_lift.plot([0.0, 0.0], [-0.52, 1.52], color=COLOR_DIVIDER, linewidth=1.1, zorder=1)
     for col_name, y_center in (("test_4w_txns", 1.0), ("test_4w_high_spend_inr", 0.0)):
-        for arm, y_off, col in (("Cashback Nudge", 0.16, COLOR_NAVY), ("Credit on UPI", -0.16, COLOR_CRIMSON)):
+        for arm, y_off, col in (("Cashback Nudge", 0.17, COLOR_COBALT), ("Credit on UPI", -0.17, COLOR_VERMILION)):
             y = y_center + y_off
             rs = summary_df.loc[(summary_df["section"] == "overall") & (summary_df["method"] == "simple") & (summary_df["outcome"] == col_name) & (summary_df["arm"] == arm)].iloc[0]
             ra = summary_df.loc[(summary_df["section"] == "overall") & (summary_df["method"] == "baseline_controlled") & (summary_df["outcome"] == col_name) & (summary_df["arm"] == arm)].iloc[0]
-            ax_lift.plot([float(rs["ci_low_pct"]), float(rs["ci_high_pct"])], [y, y], color=COLOR_WARM_GRAY, linewidth=5.2, solid_capstyle="round", zorder=2)
-            ax_lift.plot(float(rs["lift_pct"]), y, marker="|", markersize=7.5, markeredgewidth=1.4, color=COLOR_INK_SECONDARY, linestyle="None", zorder=3)
-            ax_lift.plot([float(ra["ci_low_pct"]), float(ra["ci_high_pct"])], [y, y], color=col, linewidth=2.2, solid_capstyle="round", zorder=4)
-            ax_lift.plot(float(ra["lift_pct"]), y, marker="o", markersize=7.2, markerfacecolor=col, markeredgecolor=COLOR_PAPER, markeredgewidth=1.5, linestyle="None", zorder=5)
-            ax_lift.text(max(float(rs["ci_high_pct"]), float(ra["ci_high_pct"])) + 1.15, y, f"{float(ra['lift_pct']):+.1f}%", ha="left", va="center", fontsize=8.3, fontweight=BOLD_WEIGHT, color=col)
+            ax_lift.plot([float(rs["ci_low_pct"]), float(rs["ci_high_pct"])], [y, y], color=COLOR_GRAY, linewidth=6.0, solid_capstyle="round", zorder=2)
+            ax_lift.plot(float(rs["lift_pct"]), y, marker="|", markersize=8.2, markeredgewidth=1.6, color=COLOR_INK_SECONDARY, linestyle="None", zorder=3)
+            ax_lift.plot([float(ra["ci_low_pct"]), float(ra["ci_high_pct"])], [y, y], color=col, linewidth=2.8, solid_capstyle="round", zorder=4)
+            ax_lift.plot(float(ra["lift_pct"]), y, marker="o", markersize=9.0, markerfacecolor=col, markeredgecolor=COLOR_PAPER, markeredgewidth=2.0, linestyle="None", zorder=5)
+            ax_lift.text(max(float(rs["ci_high_pct"]), float(ra["ci_high_pct"])) + 1.5, y, f"{float(ra['lift_pct']):+.1f}%", ha="left", va="center", fontsize=12.0, fontweight=BOLD_WEIGHT, color=col)
     ax_lift.set_yticks([1.0, 0.0])
-    ax_lift.set_yticklabels(["Total\ntransactions", "High-value spend\n(> INR 2,000)"], fontsize=8.4, color=COLOR_INK_SECONDARY, linespacing=1.18)
-    ax_lift.set_xticks([0, 10, 20, 30, 40])
+    ax_lift.set_yticklabels(["Total\ntransactions", "High-value spend\n(> ₹2,000)"], fontsize=8.6, color=COLOR_INK_SECONDARY, linespacing=1.18)
+    ax_lift.set_xticks([0, 15, 30, 45])
     ax_lift.xaxis.set_major_formatter(mticker.StrMethodFormatter("{x:g}%"))
     ax_lift.set_xlabel("Lift vs. Control (%)", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
 
-    fig.text(0.518, 0.778, "Weekly lift over Control (%)", ha="left", va="top", fontsize=10.6, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
-    fig.text(0.518, 0.745, "Baseline-controlled lift on each offer's main goal", ha="left", va="top", fontsize=8.2, color=COLOR_INK_SECONDARY)
+    fig.text(0.505, 0.768, "Weekly lift vs. Control (%)", ha="left", va="top", fontsize=11.0, fontweight=BOLD_WEIGHT, color=COLOR_INK_PRIMARY)
+    fig.text(0.505, 0.733, "Baseline-controlled · main goal per offer", ha="left", va="top", fontsize=8.3, color=COLOR_INK_SECONDARY)
     xs = np.arange(10, dtype=float)
     y_cb = weekly_df.loc[(weekly_df["outcome"] == "txns_total") & (weekly_df["arm"] == "Cashback Nudge"), "adj_lift_pct"].to_numpy(float)
     y_cr = weekly_df.loc[(weekly_df["outcome"] == "spend_high_inr") & (weekly_df["arm"] == "Credit on UPI"), "adj_lift_pct"].to_numpy(float)
     ax_wk.set_xlim(-0.35, 9.40)
-    ax_wk.set_ylim(-7.5, 45.5)
-    ax_wk.plot([-0.35, 9.40], [0.0, 0.0], color=COLOR_DIVIDER, linewidth=1.0, zorder=1)
+    ax_wk.set_ylim(-7.0, 44.5)
+    ax_wk.plot([-0.35, 9.40], [0.0, 0.0], color=COLOR_DIVIDER, linewidth=1.1, zorder=1)
     for x_sep in (3.5, 7.5):
-        ax_wk.plot([x_sep, x_sep], [-7.5, 43.0], color=COLOR_WARM_GRAY, linestyle=":", linewidth=1.1, zorder=1)
-    for xp, txt in ((1.5, "Pre-test"), (5.5, "Active test"), (8.45, "After")):
-        ax_wk.text(xp, 42.6, txt, ha="center", va="bottom", fontsize=7.9, color=COLOR_INK_SECONDARY)
-    ax_wk.fill_between(xs[4:], 0.0, y_cr[4:], color=COLOR_CRIMSON, alpha=0.06, linewidth=0, zorder=2)
-    ax_wk.fill_between(xs[4:], 0.0, y_cb[4:], color=COLOR_NAVY, alpha=0.06, linewidth=0, zorder=2)
-    ax_wk.plot(xs, y_cr, color=COLOR_CRIMSON, linewidth=2.1, marker="o", markersize=3.8, zorder=4)
-    ax_wk.plot(xs, y_cb, color=COLOR_NAVY, linewidth=2.1, marker="o", markersize=3.8, zorder=5)
-    ax_wk.plot(xs[-1], y_cr[-1], marker="o", markersize=6.8, markerfacecolor=COLOR_CRIMSON, markeredgecolor=COLOR_PAPER, markeredgewidth=1.6, linestyle="None", zorder=6)
-    ax_wk.plot(xs[-1], y_cb[-1], marker="o", markersize=6.8, markerfacecolor=COLOR_NAVY, markeredgecolor=COLOR_PAPER, markeredgewidth=1.6, linestyle="None", zorder=6)
-    lbl_ys = separate_labels([float(y_cr[-1]), float(y_cb[-1])], 11.0, 0.0, 36.0)
-    ax_wk.text(9.36, lbl_ys[0], f"Credit (> INR 2k spend)\nW5–6: {meta['cr_hv_post_pct']:+.1f}% ({meta['cr_hv_kept_pct']:.0f}% kept)", ha="left", va="center", fontsize=8.0, fontweight=BOLD_WEIGHT, color=COLOR_CRIMSON, linespacing=1.28, clip_on=False)
-    ax_wk.text(9.36, lbl_ys[1], f"Cashback (total txns)\nW5–6: {meta['cb_txns_post_pct']:+.1f}% ({meta['cb_txns_kept_pct']:.0f}% kept)", ha="left", va="center", fontsize=8.0, fontweight=BOLD_WEIGHT, color=COLOR_NAVY, linespacing=1.28, clip_on=False)
+        ax_wk.plot([x_sep, x_sep], [-7.0, 42.0], color=COLOR_GRAY, linestyle=":", linewidth=1.2, zorder=1)
+    for xp, txt in ((1.5, "Pre-test"), (5.5, "Active"), (8.45, "After")):
+        ax_wk.text(xp, 41.8, txt, ha="center", va="bottom", fontsize=8.1, color=COLOR_INK_SECONDARY)
+    ax_wk.fill_between(xs[4:], 0.0, y_cr[4:], color=COLOR_VERMILION, alpha=0.06, linewidth=0, zorder=2)
+    ax_wk.fill_between(xs[4:], 0.0, y_cb[4:], color=COLOR_COBALT, alpha=0.06, linewidth=0, zorder=2)
+    ax_wk.plot(xs, y_cr, color=COLOR_VERMILION, linewidth=3.4, solid_capstyle="round", zorder=4)
+    ax_wk.plot(xs, y_cb, color=COLOR_COBALT, linewidth=3.4, solid_capstyle="round", zorder=5)
+    ax_wk.plot(xs[-1], y_cr[-1], marker="o", markersize=9.2, markerfacecolor=COLOR_VERMILION, markeredgecolor=COLOR_PAPER, markeredgewidth=2.2, linestyle="None", zorder=6)
+    ax_wk.plot(xs[-1], y_cb[-1], marker="o", markersize=9.2, markerfacecolor=COLOR_COBALT, markeredgecolor=COLOR_PAPER, markeredgewidth=2.2, linestyle="None", zorder=6)
+    lbl_ys = separate_labels([float(y_cr[-1]), float(y_cb[-1])], 11.5, 1.5, 34.0)
+    ax_wk.text(9.38, lbl_ys[0] + 1.8, f"{meta['cr_hv_post_pct']:+.1f}%", ha="left", va="center", fontsize=12.6, fontweight=BOLD_WEIGHT, color=COLOR_VERMILION, clip_on=False)
+    ax_wk.text(9.38, lbl_ys[0] - 3.3, f"Credit >₹2k · W5–6 ({meta['cr_hv_kept_pct']:.0f}% kept)", ha="left", va="center", fontsize=8.2, color=COLOR_INK_SECONDARY, clip_on=False)
+    ax_wk.text(9.38, lbl_ys[1] + 1.8, f"{meta['cb_txns_post_pct']:+.1f}%", ha="left", va="center", fontsize=12.6, fontweight=BOLD_WEIGHT, color=COLOR_COBALT, clip_on=False)
+    ax_wk.text(9.38, lbl_ys[1] - 3.3, f"Cashback txns · W5–6 ({meta['cb_txns_kept_pct']:.0f}% kept)", ha="left", va="center", fontsize=8.2, color=COLOR_INK_SECONDARY, clip_on=False)
     ax_wk.set_xticks(xs)
-    ax_wk.set_xticklabels(["-4", "-3", "-2", "-1", "1", "2", "3", "4", "5", "6"], fontsize=8.4)
-    ax_wk.set_yticks([0, 10, 20, 30, 40])
+    ax_wk.set_xticklabels(["-4", "-3", "-2", "-1", "1", "2", "3", "4", "5", "6"], fontsize=8.5)
+    ax_wk.set_yticks([0, 20, 40])
     ax_wk.yaxis.set_major_formatter(mticker.StrMethodFormatter("{x:g}%"))
     ax_wk.set_xlabel("Experiment week", fontsize=8.8, color=COLOR_INK_SECONDARY, labelpad=8)
 
-    claim = f"Cashback lifts volume (+{meta['cb_txns_4w_pct']:.1f}%) then fades; Credit lifts high-value spend (+{meta['cr_hv_4w_pct']:.1f}%)"
-    subtitle = "Simulated 3-arm UPI A/B results (N = 15,000; Weeks 1–4 active test, Weeks 5–6 after offers stop)"
-    metadata = (
-        "Simulated data: N = 15,000 active UPI users (Weeks 1–4 active test, Weeks 5–6 after offers stop; 95% confidence intervals)\n"
-        f"Subgroups & unit cost: Cashback lifts multi-app users more (+{meta['cb_multi_pct']:.1f}% vs. +{meta['cb_single_pct']:.1f}% single-app) at ~INR {meta['cb_cpi_4w']:.0f}/extra txn; Credit stays self-funding"
-    )
-    takeaway = f"Cashback drives a short-term volume spike that fades ({meta['cb_txns_kept_pct']:.0f}% kept), while Credit on UPI builds stickier high-value spend ({meta['cr_hv_kept_pct']:.0f}% kept)."
-    add_header_and_footer(fig, claim, subtitle, metadata, takeaway, COLOR_NAVY, claim_size=15.0)
+    claim = f"Cashback fades ({meta['cb_txns_kept_pct']:.0f}% kept); Credit sticks ({meta['cr_hv_kept_pct']:.0f}%)"
+    subtitle = "Calibrated simulation · 3-arm UPI A/B test (15,000 users; Weeks 1–4 active, Weeks 5–6 after offers stop)"
+    meta_line = f"Multi-app cashback +{meta['cb_multi_pct']:.1f}% vs. single-app +{meta['cb_single_pct']:.1f}% · Illustrative cost: ~₹{meta['cb_cpi_4w']:.0f}/extra txn (cashback) vs. +₹{meta['cr_net_4w']:.0f}/user net (Credit)"
+    takeaway = f"Credit on UPI retains {meta['cr_hv_kept_pct']:.0f}% of its high-value spend lift after offers end, while Cashback fades to {meta['cb_txns_kept_pct']:.0f}%."
+    add_header_and_footer(fig, claim, subtitle, meta_line, takeaway, COLOR_COBALT)
     save_figure(fig, out_path)
 
 
@@ -225,7 +237,7 @@ def main() -> None:
     summary_df.to_csv(OUT_SUMMARY_CSV, index=False)
     weekly_df.to_csv(OUT_WEEKLY_CSV, index=False)
     plot_results_and_retention(summary_df, weekly_df, meta, OUT_FIG)
-    print(f"Day 6 complete: Cashback txns +{meta['cb_txns_4w_pct']:.2f}% ({meta['cb_txns_kept_pct']:.1f}% kept) | Credit HV +{meta['cr_hv_4w_pct']:.2f}% ({meta['cr_hv_kept_pct']:.1f}% kept) | net_4w Credit=+INR {meta['cr_net_4w']:.2f}/user")
+    print(f"Day 6 complete: Cashback +{meta['cb_txns_4w_pct']:.2f}% ({meta['cb_txns_kept_pct']:.1f}% kept) | Credit HV +{meta['cr_hv_4w_pct']:.2f}% ({meta['cr_hv_kept_pct']:.1f}% kept)")
 
 
 if __name__ == "__main__":
