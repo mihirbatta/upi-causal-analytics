@@ -1,25 +1,16 @@
-# NPCI UPI Causal Analytics
+# NPCI UPI Growth & App Concentration
 
-## Abstract
-
-This repository constructs a reproducible Python and R empirical research pipeline examining the structural evolution of India's Unified Payments Interface (UPI) using official monthly transaction statistics published by the National Payments Corporation of India (NPCI). By linking multi-year macro payment trends (FY 2021–22 through FY 2026–27) with subsequent causal experimentation and discrete choice modeling, the project aims to separate secular merchant-payment adoption and ticket-size compression from calendar seasonality and policy shocks. Day 1 establishes immutable raw-data ingestion, calendar-normalized panel construction, heteroskedasticity-robust log-linear trend estimates, and publication-grade visual diagnostics.
-
----
-
-## Day 1 Empirical Findings (HC3 Seasonal OLS)
-
-Estimated on **`n = 68` complete months** (`Apr 2021 – Nov 2026`) using `log(y) ~ t_months + C(cal_month)` with calendar-month fixed effects (reference: January) and MacKinnon–White **HC3** robust standard errors:
-
-| Outcome | Window Change (`Apr '21 → Nov '26`) | `Intercept` (HC3 SE) | `t_months` β₁ (HC3 SE) | Implied Rate | R² | p-value |
-| :--- | :--- | ---: | ---: | :---: | :---: | :---: |
-| **Daily Volume** (`log_daily_volume`) | `88.0M → 823.8M/day` (`9.4×`) | `4.8194` (`0.0637`) | `+0.03211` (`0.00125`) | **`+47.0%/yr`** (`+3.26%/mo`) | `0.959` | `< 0.001` |
-| **Avg. Ticket Size** (`log_avg_ticket_inr`) | `₹1,869 → ₹1,260` (`-32.6%`) | `7.5441` (`0.0088`) | `-0.00674` (`0.00017`) | **`-7.8%/yr`** (`-0.67%/mo`) | `0.982` | `< 0.001` |
-
-*Note: Partial month-to-date `December-2026` (`16/31` elapsed days) is retained in `data/processed/upi_monthly_clean.csv` for auditability and excluded from all regressions and figures.*
+- A reproducible Python and R project using official NPCI monthly data to track UPI volume growth, average payment size, and app market concentration ahead of the December 31, 2026 30% market share cap deadline.
+- Covers 68 complete monthly macro records (April 2021–November 2026) and 24 monthly app share files (December 2024–November 2026), with raw files preserved unchanged in `data/raw/`.
+- Start with the 1-page faculty summary: **[reports/research_memo.pdf](reports/research_memo.pdf)** | **[reports/research_memo.md](reports/research_memo.md)**.
 
 ---
 
-## Key Figures
+## Day 1 — Multi-Year Volume Growth & Smaller Ticket Sizes
+
+- **Clean calendar-day totals:** Divided monthly totals by exact calendar days (`days_in_month`) to remove artificial dips in 28-day February and 30-day November. Partial December 2026 data (16 of 31 days recorded) is kept in the CSV for transparency but excluded from all trends.
+- **Volume scale (April 2021–November 2026, n = 68 months):** Daily UPI volume rose 9.4x from **88.0M** to **823.8M transactions/day** (constant trend growth: **+47.0%/yr**, R² = 0.959, p < 0.001, adjusted for monthly seasonality).
+- **Smaller everyday payments:** Average transaction size fell **32.6%** from **INR 1,869** to **INR 1,260** (trend: **-7.8%/yr**, R² = 0.982, p < 0.001), pointing to steady growth in low-value retail payments.
 
 ![UPI Daily Transaction Volume Growth](reports/figures/01_upi_volume_growth.png)
 
@@ -27,37 +18,79 @@ Estimated on **`n = 68` complete months** (`Apr 2021 – Nov 2026`) using `log(y
 
 ---
 
-## Day 2: R Regression Parity & TPAP Market Concentration Audit
+## Day 2 — Python–R Verification & App Market Concentration
 
-- **Python vs. R HC3 parity confirmed (`n = 68` complete months, `Apr 2021 – Nov 2026`):** Re-estimating both Day 1 seasonal log-linear OLS models in R (`lm()`, `sandwich::vcovHC(..., type = "HC3")`, `lmtest::coeftest()`, `broom::tidy()`) reproduces Python `statsmodels` (`cov_type="HC3"`) across all 14 compared estimates with **`max |diff| = 4.81e-12` (`< 1e-11`, well within `1e-5`)**. *(Note: `lmtest::coeftest()` evaluates p-values on Student-t with `df = 55`, while `statsmodels` uses asymptotic normal z; test statistics match identically and both yield `p < 0.001`.)*
+- **Cross-language verification:** Re-ran both Day 1 trend regressions in R and matched Python results to within `< 1e-11` across all estimates.
+- **App coverage:** Parsed 24 monthly app files (December 2024–November 2026), covering **97.5%–99.5%** of total NPCI volume, and calculated 22 volume-weighted rolling 3-month market share windows (February 2025–November 2026).
+- **Market concentration (HHI):** Monthly HHI fell **623.0 points** (**-16.5%**) from **3,780.5** in December 2024 to **3,157.5** in November 2026 (linear trend: **-26.1 points/mo**, R² = 0.989, p < 0.001).
+- **Top apps combined share:** PhonePe plus Google Pay monthly share moved from **85.6%** to **77.0%** (-8.6 pp), dipping below 80% for the first time in **April 2026 (79.7%)**. The top 3 apps combined fell from **92.6%** to **84.9%**.
+- **November 2026 rolling 3-month shares & 30% cap pace:**
+  - **Google Pay:** **32.0%** (-0.264 pp/mo, R² = 0.983, p < 0.001) — crosses 30% around **July 2027** if current linear trends hold.
+  - **PhonePe:** **45.4%** (-0.105 pp/mo, R² = 0.820, p < 0.001) — crosses 30% around **May 2039** at the current linear pace.
+  - **Paytm & challengers:** Paytm **8.0%** (+1.1 pp), Navi **5.1%** (+3.7 pp), and super.money **1.7%** (+0.9 pp).
 
-### 24-Month Concentration Audit (`Dec 2024 – Nov 2026`)
-
-| Metric | Start (`Dec '24` / `Feb '25` roll-3m) | Latest (`Nov '26`) | Change | HC3 Trend / Milestone |
-| :--- | ---: | ---: | ---: | :--- |
-| **Monthly HHI** (`n = 24`) | `3,780.5` | **`3,157.5`** | `-623.0` (`-16.5%`) | `-26.09 pts/mo`, `p < 0.001`, `R² = 0.989` (exceeds both 2,500 & 1,800 thresholds) |
-| **Monthly CR2** (`PhonePe + GPay`) | `85.62%` | **`76.99%`** | `-8.62 pp` | First fell below `80%` in **`Apr 2026`** (`79.67%`) |
-| **Monthly CR3** (Top 3 Apps) | `92.59%` | **`84.91%`** | `-7.68 pp` | App-sum covers `97.5%–99.5%` of aggregate NPCI volume |
-| **PhonePe** (Rolling 3m, `n = 22`) | `48.33%` | **`45.40%`** | `-2.93 pp` | `-0.105 pp/mo`, `p < 0.001`, `R² = 0.820` → **`~May 2039`** (30% cap) |
-| **Google Pay** (Rolling 3m, `n = 22`) | `36.97%` | **`32.00%`** | `-4.97 pp` | `-0.264 pp/mo`, `p < 0.001`, `R² = 0.983` → **`~Jul 2027`** (30% cap) |
-| **Top Challengers** (Rolling 3m) | `Paytm 6.89%` | `Paytm 8.00%` | `+1.11 pp` | Fastest gainers: `Navi` (`1.44% → 5.11%`, `+3.67 pp`), `super.money` (`0.74% → 1.66%`, `+0.92 pp`) |
-
-![UPI TPAP Rolling 3-Month Shares vs. 30% Cap](reports/figures/03_upi_tpap_duopoly_cap.png)
+![UPI Rolling 3-Month App Shares vs. 30% Cap](reports/figures/03_upi_tpap_duopoly_cap.png)
 
 ![UPI Monthly App HHI Concentration](reports/figures/04_upi_hhi_concentration.png)
 
-Run the Day 2 R parity and concentration scripts from the repository root:
+---
 
-```bash
-Rscript scripts/r/01_r_parity_validation.R
-Rscript scripts/r/02_hhi_concentration.R
-```
+## Day 3 — Testing Whether UPI Growth Is Slowing Down
+
+- **Comparing growth shapes (n = 68 complete months, verified in Python and R to `< 1e-11`):**
+  - **Curved slowing trend:** **R² = 0.998** (p < 0.001) — fits smoothly slowing volume growth far better than alternatives.
+  - **Constant trend:** **R² = 0.959**.
+  - **Single September 2022 shift:** **R² = 0.993**.
+- **Pace of slowdown:** Along the curved trend, implied annualized growth slowed from **+98.3%/yr** (April 2021) to **+47.7%/yr** (January 2024) and **+9.0%/yr** at the November 2026 curve endpoint. Actual November 2026 year-over-year daily growth was **+20.8%**.
+
+![UPI Volume Growth Deceleration](reports/figures/05_upi_growth_deceleration.png)
+
+---
+
+## Day 4 — Short Research Note & Next Step
+
+- **1-page faculty summary:** **[reports/research_memo.pdf](reports/research_memo.pdf)** (and editable **[reports/research_memo.md](reports/research_memo.md)**) covering motive, data steps, key findings, and two side-by-side charts.
+- **Next step:** Build a simulated user-level A/B test in Python and R anchored to the real NPCI average payment size (INR 1,260).
+- **Experiment goal:** Test whether small cashback nudges or Credit on UPI prompts raise repeat merchant transactions, using randomization balance checks, sample size calculations, and baseline-controlled A/B test differences.
+
+---
+
+## Day 5 — A/B Test Setup & Randomization Check
+
+- **Simulated experiment anchored to real NPCI data:** Created 15,000 simulated active UPI users tracked for 10 weeks (4 weeks before, 4 weeks during, 2 weeks after; 150,000 compressed rows) calibrated to the real November 2026 NPCI average payment size (~INR 1,260; realized pre-test average: **INR 1,258**).
+- **Random split & balance check:** Split users into **4,933 Control**, **4,975 Cashback**, and **5,092 Credit on UPI** (random split check **p = 0.257**). All four pre-test metrics are balanced within the **0.10** limit (**max standardized difference = 0.058**), and pre-test weekly trends move in parallel (**p = 0.468** and **p = 0.955**).
+- **Sample size savings:** Pre-test and test-period transactions correlate strongly (**r = 0.72**), so adjusting for each user's baseline history cuts required sample size by **51.4%**.
+- **Smallest lift we can detect (5,000 users/group, 80% power):** **1.8% lift** with baseline control vs. **2.6% lift** for a simple A/B test.
+
+![UPI A/B Test Setup and Pre-Test Group Balance](reports/figures/06_ab_setup_and_balance.png)
+
+---
+
+## Day 6 — A/B Test Results & Retention
+
+- **Active 4-week lifts (baseline-controlled, verified in Python and R to `< 1e-9`):** **Cashback Nudge** lifted total transactions by **+6.4%** (95% CI: +5.2% to +7.6%, p < 0.001; simple A/B: +5.1%) with no clear gain in high-value spend (+1.9%, p = 0.252). **Credit on UPI** lifted high-value spend (`> INR 2,000`) by **+30.9%** (95% CI: +27.5% to +34.4%, p < 0.001; simple A/B: +30.1%) and total transactions by **+2.1%** (p < 0.001).
+- **What stuck after offers stopped (Weeks 5–6):** Cashback's transaction lift dropped to **+2.0%** (**31% kept**, p = 0.006), while Credit on UPI kept **+22.1%** high-value spend (**71% kept**, p < 0.001).
+- **User group differences:** Cashback worked strongest on multi-app users (**+8.4%** vs. **+5.4%** for single-app users); Credit on UPI lifted high-value spend strongly in both groups (**+28.6%** multi-app vs. **+32.2%** single-app).
+- **Illustrative unit cost (stylized assumptions in `DECISIONS.md`):** At INR 5 per rewarded small payment, Cashback costs roughly **INR 50 per extra transaction** over 4 weeks (INR 43 over 6 weeks) with no fee revenue below INR 2,000; Credit on UPI stays **self-funding** (+INR 18.90/user net in Weeks 1–4) under a modest 0.40% yield on incremental `> INR 2,000` spend.
+
+![UPI A/B Test Results and Post-Promo Retention](reports/figures/07_ab_results_and_retention.png)
+
+---
+
+## Day 7 — User Feature Preference Study
+
+- **Simulated choice survey (9,600 tasks):** Built a simulated choice survey of **1,200 Indian UPI users** (8 tasks each) choosing between two challenger apps or staying on their current app, and matched Python and R estimates to within **`< 1e-13`**.
+- **What matters most when switching (sums to 100%):** Payment reliability **39.0%**, cashback rate **27.3%**, instant Credit on UPI **21.1%**, and 1-tap checkout speed **12.6%**.
+- **Cashback avoided per upgrade:** Cutting failures from 1.0% to 0.2% equals **1.35% cashback** (3.0% to 0.2%: **2.86%**), adding instant Credit on UPI equals **1.55%**, and adding 1-tap speed equals **0.93%**.
+- **Predicted share switching vs. staying:** **Bundle A (Cashback Only, 2%)** wins **32.7%**, **Bundle B (Reliability + Speed, 0% cashback)** wins **36.7%**, and **Bundle C (Balanced Offer, 1% + Credit + 0.2% failures)** wins **74.8%** (2.3x more than pure cashback at half the subsidy).
+
+![UPI User Feature Preferences and Challenger Switch Share](reports/figures/08_upi_feature_preferences.png)
 
 ---
 
 ## Reproduction
 
-From the repository root, create the Python virtual environment, install pinned dependencies, and run the Day 1 and Day 2 pipelines:
+Run these commands from the repository root to recreate the processed datasets and all 8 charts:
 
 ```bash
 # Day 1 (Python)
@@ -69,13 +102,28 @@ python scripts/python/01_ingest_and_eda.py
 # Day 2 (R)
 Rscript scripts/r/01_r_parity_validation.R
 Rscript scripts/r/02_hhi_concentration.R
+
+# Day 3 (Python + R verification)
+python scripts/python/02_deceleration_and_breaks.py
+Rscript scripts/r/03_deceleration_parity.R
+
+# Day 5 (Simulated A/B setup, sample size & balance check)
+python scripts/python/03_simulate_and_validate_ab.py
+
+# Day 6 (A/B results, retention & R verification)
+python scripts/python/04_analyze_ab_results.py
+Rscript scripts/r/04_ab_results_parity.R
+
+# Day 7 (Simulated feature preference study & R verification)
+python scripts/python/05_conjoint_preference_study.py
+Rscript scripts/r/05_conjoint_parity.R
 ```
 
-Outputs are written to `data/processed/` (`upi_monthly_clean.csv`, `upi_app_shares_monthly.csv`, `upi_hhi_monthly.csv`) and `reports/figures/` (`300 DPI`).
+Processed outputs are saved in `data/processed/`, and charts are exported to `reports/figures/` (300 DPI).
 
 ---
 
-## Methodology & Standards
+## Project Notes
 
-- **[DECISIONS.md](DECISIONS.md)** — Documents exact data-engineering and econometric choices, including **calendar-day normalization** (`days_in_month`, eliminating spurious dips in 28-day February and 30-day November), **exclusion of partial month-to-date `December-2026`** (`16/31` elapsed days and early-month salary/EMI ticket-size bias), `C(cal_month)` seasonality controls, HC3 robust SEs, Day 2 R parity, app-name standardization, coverage checks, volume-weighted rolling 3-month shares, and DOJ/FTC HHI thresholds (`2,500` in 2010 vs. `1,800` in 2023).
-- **[AGENTS.md](AGENTS.md)** — Defines the permanent **5 C's + Editorial Aesthetic** visualization protocol governing all Python and R figures exported to `reports/figures/`.
+- **[DECISIONS.md](DECISIONS.md)** — Full technical log covering calendar-day normalization, partial December 2026 exclusion, app name cleaning, Python–R verification checks, and statistical methodology.
+- **[AGENTS.md](AGENTS.md)** — Repository chart design rules and the plain-language standard for professor-facing outputs.

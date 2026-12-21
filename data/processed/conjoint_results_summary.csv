@@ -1,0 +1,18 @@
+section,item,label,estimate,std_error,ci_low,ci_high,p_value,notes
+model_weights,cashback_pct,Cashback rate (per 1% on small payments),0.640275670042352,0.02251475054216918,0.5961475698587967,0.6844037702259073,6.848050811442207e-178,z=28.44; true=0.63
+model_weights,rel_standard,Standard reliability (1.0% vs. 3.0% failures),0.9663513810977564,0.04856318599857631,0.871169285566027,1.0615334766294857,4.164017705484988e-88,z=19.90; true=0.95
+model_weights,rel_very_low,Very low failures (0.2% vs. 3.0% failures),1.8313105441088693,0.04835890656262398,1.7365288289143885,1.92609225930335,0.0,z=37.87; true=1.80
+model_weights,credit_upi,Instant pre-approved Credit on UPI,0.9924275294816293,0.03659083108933641,0.9207108183821414,1.0641442405811172,5.374581246173536e-162,z=27.12; true=0.94
+model_weights,speed_1tap,Instant 1-tap checkout (< 2 sec vs. 5 sec),0.5924251940067228,0.03556099167320124,0.5227269310727196,0.6621234569407259,2.585559483834049e-62,z=16.66; true=0.60
+model_weights,stay_current,Stay with current app (status quo),2.968001758806682,0.06168674059991105,2.8470979689071916,3.0889055487061725,0.0,z=48.11; true=2.90
+feature_importance,reliability,Payment reliability (3.0% to 0.2% failures),38.99130982141401,,,,,raw_span=1.831311; sum=100.00%
+feature_importance,cashback,Cashback rate (0% to 2% small payments),27.26483184629187,,,,,raw_span=1.280551; sum=100.00%
+feature_importance,credit_upi,Credit on UPI (none to instant),21.130249810333787,,,,,raw_span=0.992428; sum=100.00%
+feature_importance,speed_1tap,Checkout speed (5s to <2s 1-tap),12.613608521960327,,,,,raw_span=0.592425; sum=100.00%
+cashback_equivalent,failures_3_0_to_0_2,Cutting failures: 3.0% -> 0.2%,2.86019074250898,0.11698956838289558,2.630895401911619,3.089486083106341,,Cashback % equivalent via delta method
+cashback_equivalent,failures_1_0_to_0_2,Cutting failures: 1.0% -> 0.2%,1.3509168058094396,0.07512364902428927,1.2036771593346052,1.498156452284274,,Cashback % equivalent via delta method
+cashback_equivalent,credit_upi,Adding instant Credit on UPI,1.5500003762691525,0.07496391151944397,1.403073809550795,1.69692694298751,,Cashback % equivalent via delta method
+cashback_equivalent,speed_1tap,Adding instant 1-tap checkout (< 2 sec),0.9252658217788221,0.06249734255685328,0.8027732812379272,1.0477583623197169,,Cashback % equivalent via delta method
+bundle_shares,bundle_a,Bundle A (Cashback Only),32.71510132809096,1.019670656867911,30.716583564537554,34.71361909164436,,Predicted % switching vs. staying with current app (delta-method 95% CI)
+bundle_shares,bundle_b,Bundle B (Reliability + Speed),36.71957563473604,1.064481006163791,34.63323120042805,38.80592006904403,,Predicted % switching vs. staying with current app (delta-method 95% CI)
+bundle_shares,bundle_c,Bundle C (Balanced Challenger),74.8087317970556,0.749508465495882,73.33972219857579,76.2777413955354,,Predicted % switching vs. staying with current app (delta-method 95% CI)
