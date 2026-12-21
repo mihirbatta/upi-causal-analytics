@@ -77,9 +77,20 @@
 
 ---
 
+## Day 7 — User Feature Preference Study
+
+- **Simulated choice survey (9,600 tasks):** Built a simulated choice survey of **1,200 Indian UPI users** (8 tasks each) choosing between two challenger apps or staying on their current app, and matched Python and R estimates to within **`< 1e-13`**.
+- **What matters most when switching (sums to 100%):** Payment reliability **39.0%**, cashback rate **27.3%**, instant Credit on UPI **21.1%**, and 1-tap checkout speed **12.6%**.
+- **Cashback avoided per upgrade:** Cutting failures from 1.0% to 0.2% equals **1.35% cashback** (3.0% to 0.2%: **2.86%**), adding instant Credit on UPI equals **1.55%**, and adding 1-tap speed equals **0.93%**.
+- **Predicted share switching vs. staying:** **Bundle A (Cashback Only, 2%)** wins **32.7%**, **Bundle B (Reliability + Speed, 0% cashback)** wins **36.7%**, and **Bundle C (Balanced Offer, 1% + Credit + 0.2% failures)** wins **74.8%** (2.3x more than pure cashback at half the subsidy).
+
+![UPI User Feature Preferences and Challenger Switch Share](reports/figures/08_upi_feature_preferences.png)
+
+---
+
 ## Reproduction
 
-Run these commands from the repository root to recreate the processed datasets and all 7 charts:
+Run these commands from the repository root to recreate the processed datasets and all 8 charts:
 
 ```bash
 # Day 1 (Python)
@@ -102,6 +113,10 @@ python scripts/python/03_simulate_and_validate_ab.py
 # Day 6 (A/B results, retention & R verification)
 python scripts/python/04_analyze_ab_results.py
 Rscript scripts/r/04_ab_results_parity.R
+
+# Day 7 (Simulated feature preference study & R verification)
+python scripts/python/05_conjoint_preference_study.py
+Rscript scripts/r/05_conjoint_parity.R
 ```
 
 Processed outputs are saved in `data/processed/`, and charts are exported to `reports/figures/` (300 DPI).

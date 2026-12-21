@@ -180,3 +180,23 @@ $$\text{roll3\_share\_pct}_{i,t} = \frac{\sum_{s=t-2}^{t} \text{total\_vol\_mn}_
 - **Stylized unit-economics assumptions (illustrative only, not audited TPAP P&L data):**
   - **Cashback Nudge:** Assumed **`INR 5.00`** average cashback payout per rewarded small-ticket (`≤ ₹500`) payment × mean `13.11` small transactions/user in Weeks 1–4 = **`INR 65.56/user`** 4-week cost; zero direct merchant fee revenue on `≤ ₹500` payments (`net_4w = -INR 65.56/user`). Divided by baseline-controlled incremental transactions (`+1.32` in W1–4; `+1.52` across W1–6): **`INR 49.81`/extra txn** (4-week) or **`INR 43.08`/extra txn** (6-week incl. Weeks 5–6 carryover).
   - **Credit on UPI:** Assumed **`INR 2.00/user`** checkout prompt/ops cost and **`0.40%`** illustrative net merchant/credit yield applied to baseline-controlled incremental `> ₹2,000` spend (`+INR 5,223.85/user` in W1–4 → **`INR 20.90`** yield, **`+INR 18.90/user`** net in W1–4; `+INR 7,135.40/user` across W1–6 → **`+INR 26.54/user`** net in W1–6). Cost per incremental transaction (`+0.43` in W1–4): **`INR 4.67`/extra txn**.
+
+---
+
+## 13. Day 7: Simulated UPI Feature Preference Study & Python–R Choice Model Parity
+
+- **Simulated survey disclaimer:** `data/processed/conjoint_survey_choices.csv.gz` (`28,800` alternative rows across `9,600` choice tasks, gzipped to `129 KB`) is a **simulated discrete-choice survey** (`seed = 202612`, `N = 1,200` respondents × `8` choice tasks), not real user survey responses. It is calibrated to reflect realistic Indian UPI switching priorities for methodology validation.
+- **Experimental design & MNL / Conditional Logit DGP:**
+  - Each task presents 2 non-identical challenger offers (`Challenger A`, `Challenger B`) and 1 status-quo opt-out (`Current App`, `stay_current = 1`).
+  - Four challenger attributes: `cashback_pct` (`0%, 1%, 2%`), `reliability` (`3.0%` baseline vs. `1.0%` standard vs. `0.2%` very low failures), `credit_upi` (`0/1`), and `speed_1tap` (`0/1`, `5s` vs. `< 2s`).
+  - Random utility $U_{mj} = X_{mj}\beta + \varepsilon_{mj}$ with i.i.d. Gumbel(0, 1) shocks and true calibration weights $\beta_{\text{true}} = [0.63, 0.95, 1.80, 0.94, 0.60, 2.90]$ (`cashback_pct`, `rel_standard`, `rel_very_low`, `credit_upi`, `speed_1tap`, `stay_current`). Realized choices: `28.77%` Challenger A, `29.05%` Challenger B, `42.18%` Current App.
+- **Estimation & fit (Python analytic MLE vs. R `survival::clogit`):**
+  - Estimated via `scipy.optimize.minimize(..., method="Newton-CG")` with exact analytic gradient and exact Fisher Information Hessian (`13` iterations): log-likelihood `-8,688.33`, null log-likelihood `-10,546.68`, McFadden pseudo-R² = **`0.1762`**.
+  - **Cross-language parity (`scripts/r/05_conjoint_parity.R`):** Exact conditional logit using `survival::clogit(..., strata(task_id), method = "efron")` matches all `6` coefficients and `6` standard errors (`12 / 12` checks) with **`max |R - Python| = 4.707e-14`** (threshold `< 1e-4`, **PASS**).
+- **Part-worth importance spans & WTP (cashback-equivalent ratios with delta-method SEs):**
+  - Relative feature importance (range normalized to `100%`): Payment reliability `β_vlow` (**`38.99%`**), Cashback rate `2 × β_cb` (**`27.26%`**), Credit on UPI `β_cr` (**`21.13%`**), Checkout speed `β_sp` (**`12.61%`**).
+  - Cashback-equivalent WTP ratios: cutting failures `3.0% → 0.2%` = **`2.86%`** (`[2.63%, 3.09%]`), `1.0% → 0.2%` = **`1.35%`** (`[1.20%, 1.50%]`), Instant Credit on UPI = **`1.55%`** (`[1.40%, 1.70%]`), 1-tap speed = **`0.93%`** (`[0.80%, 1.05%]`).
+- **Predicted challenger switch shares (pairwise vs. staying on Current App, $\sigma(x_b^\top \hat\beta - \hat\beta_{\text{stay}})$):**
+  - Bundle A (Cashback Only: `2%`, `1.0%` fail, no credit, `5s`): **`32.72%`** (`[30.72%, 34.71%]`).
+  - Bundle B (Reliability + Speed: `0%`, `0.2%` fail, no credit, `<2s`): **`36.72%`** (`[34.63%, 38.81%]`).
+  - Bundle C (Balanced Challenger: `1%`, `0.2%` fail, Credit on UPI, `<2s`): **`74.81%`** (`[73.34%, 76.28%]`).
