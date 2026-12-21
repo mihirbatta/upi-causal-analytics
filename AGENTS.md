@@ -38,35 +38,26 @@ Every figure generated in Python (`matplotlib`) or R (`ggplot2`) and exported to
 
 ---
 
-## 2. Editorial Aesthetic Psychology Standards
+## 2. Bold High-Contrast Swiss Editorial Visual System
 
-### Warm Editorial Palette
-Never render sterile clinical pure-white (`#FFFFFF`) canvases or harsh pure-black (`#000000`) ink:
+Every figure uses a modern, high-contrast Swiss editorial system optimized for pure-white PDF and GitHub fusion:
 
 | Role | Hex | Usage |
 | :--- | :--- | :--- |
-| Paper background | `#FAF9F6` | Figure canvas, axes background, catalyst dot halo ring |
-| Primary ink | `#1C242B` | Claim headline title and Takeaway body text |
-| Secondary ink | `#5B6570` | Subtitle, axis labels, ticks, trend endpoint label, footer metadata |
-| Warm gray | `#C8CFD6` | Trend/baseline dashed line, vertical dotted event hairline, bottom spine |
-| Divider hairline | `#D8DEE4` | Single horizontal rule separating chart canvas from footer block |
-| Volume accent | `#1B3B6F` | Deep editorial navy (focal line, `alpha=0.07` fill, markers, tag) |
-| Ticket accent | `#A63A2B` | Muted terracotta crimson (focal line, `alpha=0.07` fill, markers, tag) |
+| Studio canvas | `#FFFFFF` | Figure canvas, axes background, marker halo ring |
+| Primary ink | `#0B1220` | Display Claim headline (19–20 pt bold) and Takeaway sentence |
+| Secondary ink | `#475569` | Subtitles, minimal axes, endpoint context labels, footer note |
+| Neutral gray | `#CBD5E1` | Reference/baseline dashed lines, dotted event hairlines, bottom spine |
+| Divider hairline | `#E2E8F0` | Single horizontal rule separating chart canvas from 2-line footer |
+| Primary accent | `#1D4ED8` | Electric editorial cobalt (focal line 3.4–3.8 pt, top rule, tag, callout) |
+| Contrast accent | `#DC2626` | Bold signal vermilion (decline, alert, or rival focal group only) |
 
-### Typography & Font Selection
-- **Font priority:** Programmatically check installed VM fonts for full glyph support of the Indian Rupee symbol `₹` (`U+20B9`) and statistical symbols (`×`, `÷`, `β`, `₁`, `²`, `–`) in both Regular and Bold/SemiBold faces. Prefer a clean modern humanist, geometric, or neo-grotesque sans-serif (`Noto Sans`, `IBM Plex Sans`, `Inter`, `Roboto`, `Liberation Sans`, `FreeSans`) before falling back to `DejaVu Sans`.
-- **Hierarchy & line spacing:**
-  - Claim title: **15.5 pt** bold/semibold (`#1C242B`)
-  - Cause subtitle: **10.5 pt** regular (`#5B6570`)
-  - Axis tick labels: **9.0 pt** regular (`#5B6570`)
-  - Footer metadata (`Sample` / `Model`): **8.5 pt** regular (`#5B6570`, generous line spacing)
-  - Takeaway: **8.5–8.8 pt** with bold accent `Takeaway` tag + regular `#1C242B` text
-
-### Intentional Geometry, Negative Space & Zero Chart Boxes
-- **Zero chart boxes:** Do not draw rectangular border boxes around callout notes, legend entries, or the footer block.
-- **Zero arrows or leader lines:** Policy catalysts use a vertical dotted hairline + haloed dot + aligned borderless text; right-endpoint labels use programmatic vertical separation (`_separate_endpoint_labels`) with zero connector/leader lines.
-- **Subtle grounding fill:** Place a translucent area fill beneath the focal series (`alpha=0.07` in the chart's accent hue) to anchor the curve visually without adding visual noise.
-- **Identical layout proportions & 300 DPI export:** Export all figures at **`12.0 × 7.2 in`, `300 DPI` (`3600 × 2160 px`)** as PNGs in `reports/figures/` with identical margins (`left=0.105, right=0.800, top=0.775, bottom=0.240`) and generous outer breathing room. Visually inspect every rendered PNG before finalizing.
+### Typography, Signature Anchor & Stripped-Down Geometry
+- **Font selection:** Programmatically select `FreeSans` (verified glyph support for `₹`, `×`, `÷`, `β`, `₁`, `²`, `–`, `→`, `Δ` in Regular and Weight 600).
+- **Signature anchor:** Crisp **4 pt horizontal accent bar** (~0.8 in wide) above the top-left Claim headline in the chart's primary accent hue.
+- **Size hierarchy:** Bold Claim headline **19–20 pt** (`#0B1220`), regular subtitle **10.5 pt** (`#475569`, explicitly tagging `Real NPCI data` vs. `Calibrated simulation`), bold direct callout figures **12.5–13.5 pt**, compact footer note **8.5 pt**, bold accent `Takeaway` + **9.0 pt** obsidian body.
+- **Minimal clutter:** 3–4 y-axis ticks max, omit redundant y-axis titles when units appear on ticks/subtitle, focal line widths **3.4–3.8 pt**, **9 pt** dots with thick `#FFFFFF` halo rings, zero boxes/cards/arrows/leader lines/gridlines, generous open negative space (≥ 18% breathing room).
+- **Export standard:** **`12.0 × 7.2 in`, `300 DPI` (`3600 × 2160 px`)** PNGs with pure white `#FFFFFF` corner background. Visually inspect every rendered PNG before committing.
 
 ---
 
@@ -77,3 +68,14 @@ Never render sterile clinical pure-white (`#FFFFFF`) canvases or harsh pure-blac
 - **Calendar-day normalization:** Always normalize monthly transaction volumes and values by the exact number of calendar days in each month (`calendar.monthrange(year, month)[1]`).
 - **Partial-month detection:** Check implied elapsed days (`volume_mn / npci_avg_daily_volume_mn`). Flag incomplete month-to-date (MTD) rows with `is_partial_month = True` (`implied_days < days_in_month - 0.5`), retain them in the cleaned CSV for auditability, and exclude them from trend regressions so partial totals or early-month salary/EMI ticket bias do not distort inference.
 - **Robust inference:** Estimate log-linear OLS time trends with calendar-month seasonality controls (`C(cal_month)`) and **HC3 heteroskedasticity-robust standard errors** (`cov_type="HC3"` in `statsmodels`; `vcovHC(..., type = "HC3")` in R `sandwich`).
+
+---
+
+## 4. Professor Facing Minimalism & Plain Language Rule
+
+Starting on Day 4 and for all future branches, professor-facing summaries, `README.md` sections, research notes, and chart labels must follow strict plain-language minimalism:
+
+- **Write for a busy faculty reader:** Use short bullet points, plain English, and 30-second scannability.
+- **No unnecessary jargon in professor-facing text:** Keep econometric jargon, regulatory circular codes, and advanced causal acronyms out of summaries, `README.md`, and chart labels — specifically exclude `HC3`, `AIC`, `BIC`, `CR2`, `CR3`, `DOJ/FTC`, `P2PM`, `CLIF/CLIB`, `SRM`, `CUPED`, `DiD`, `Love Plot`, and `DGP` from professor-facing text.
+- **Use simple core concepts:** Stick to concepts an undergraduate can explain in 15 seconds: trend growth, curved slowing trend, R squared (`R²`), p-value, market share, HHI, randomization balance, sample size, and A/B test difference.
+- **Keep technical logs out of sight:** Store detailed validation checks (robust standard error specifications, information criteria, schema mappings, and cross-language parity diagnostics) inside scripts and `DECISIONS.md`.
