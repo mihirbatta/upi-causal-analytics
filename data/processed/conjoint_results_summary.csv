@@ -13,6 +13,6 @@ cashback_equivalent,failures_3_0_to_0_2,Cutting failures: 3.0% -> 0.2%,2.8601907
 cashback_equivalent,failures_1_0_to_0_2,Cutting failures: 1.0% -> 0.2%,1.3509168058094396,0.07512364902428927,1.2036771593346052,1.498156452284274,,Cashback % equivalent via delta method
 cashback_equivalent,credit_upi,Adding instant Credit on UPI,1.5500003762691525,0.07496391151944397,1.403073809550795,1.69692694298751,,Cashback % equivalent via delta method
 cashback_equivalent,speed_1tap,Adding instant 1-tap checkout (< 2 sec),0.9252658217788221,0.06249734255685328,0.8027732812379272,1.0477583623197169,,Cashback % equivalent via delta method
-bundle_shares,bundle_a,Bundle A (Cashback Only),32.71510132809096,1.019670656867911,30.716583564537554,34.71361909164436,,Predicted % switching vs. staying with current app (delta-method 95% CI)
-bundle_shares,bundle_b,Bundle B (Reliability + Speed),36.71957563473604,1.064481006163791,34.63323120042805,38.80592006904403,,Predicted % switching vs. staying with current app (delta-method 95% CI)
-bundle_shares,bundle_c,Bundle C (Balanced Challenger),74.8087317970556,0.749508465495882,73.33972219857579,76.2777413955354,,Predicted % switching vs. staying with current app (delta-method 95% CI)
+bundle_shares,bundle_a,Bundle A (Cashback Only),32.71510132809096,1.019670656867911,30.716583564537554,34.71361909164436,,Predicted % switching vs. staying with current app
+bundle_shares,bundle_b,Bundle B (Reliability + Speed),36.71957563473604,1.064481006163791,34.63323120042805,38.80592006904403,,Predicted % switching vs. staying with current app
+bundle_shares,bundle_c,Bundle C (Balanced Challenger),74.8087317970556,0.749508465495882,73.33972219857579,76.2777413955354,,Predicted % switching vs. staying with current app

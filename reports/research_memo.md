@@ -1,28 +1,26 @@
-# UPI Growth & App Concentration: Short Research Note
+# UPI Growth, Concentration & App Strategy: Short Research Note
 
 Mihir Batta (B.Tech CSE, PEC Chandigarh) | December 2026 | [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics)
 
 ## 1. Motive
 
 - NPCI set a 30% market share cap for UPI apps with a December 31, 2026 deadline.
-- I pulled official NPCI data to check two questions: is UPI volume growth slowing down, and are PhonePe and Google Pay moving under 30% on their own?
+- I combined official NPCI transaction data with calibrated simulations to test whether growth is slowing, whether PhonePe and Google Pay cross 30% organically, and what actually wins repeat users.
 
-## 2. What I Did
+## 2. What I Built
 
-- Collected 68 complete monthly NPCI records (April 2021 through November 2026) and 24 monthly app share files (December 2024 through November 2026).
-- Divided monthly totals by exact calendar days to fix 28-day February dips, and excluded partial December 2026 data (only 16 days recorded).
-- Ran every regression in both Python and R to verify identical results.
+- **Real NPCI data audit:** 68 complete monthly macro records (April 2021–November 2026, calendar-day normalized, partial December 2026 excluded) and 24 monthly app share files (December 2024–November 2026).
+- **Simulated 3-arm A/B experiment:** 15,000 active UPI users tracked across 10 weeks, anchored to the real INR 1,260 average payment size, testing Cashback vs. Credit on UPI against Control.
+- **Simulated feature preference study:** 1,200 users completing 9,600 choice tasks comparing reliability, cashback, Credit on UPI, and checkout speed; every model is cross-checked in both Python and R.
 
 ## 3. Key Results
 
-- **Volume growth is slowing:** daily UPI volume grew 9.4x to 823.8M transactions/day (+20.8% YoY in Nov 2026), and a curved slowing trend fits far better than constant growth (R² = 0.998).
-- **Payments are getting smaller:** average transaction size fell 32.6% to INR 1,260 (R² = 0.982), showing that low-value everyday retail payments drive most volume.
-- **Market concentration is dropping slowly:** monthly HHI fell 623 points to 3,158, and PhonePe plus Google Pay combined share dipped below 80% in April 2026 (77.0% in Nov 2026) as Navi (5.1%) and Paytm (8.0%) gained share.
-- **The 30% cap affects top apps unevenly:** on current linear trends, Google Pay (32.0%) crosses 30% around July 2027, while PhonePe (45.4%) stays well above 30% for over a decade unless market dynamics shift.
+- **Volume growth is slowing:** daily volume grew 9.4x to 823.8M/day (+20.8% YoY in Nov 2026), and a curved slowing trend fits far better than constant growth (R² = 0.998 vs. 0.959).
+- **Payments are smaller:** average ticket size fell 32.6% to INR 1,260 (R² = 0.982), showing that everyday low-value retail payments drive UPI scale.
+- **The 30% cap hits top apps unevenly:** monthly HHI fell 623 points to 3,158 and PhonePe + Google Pay dipped below 80% in April 2026 (77.0% in Nov 2026); on current trends, Google Pay (32.0%) crosses 30% around July 2027, while PhonePe (45.4%) stays above 30% until around May 2039.
+- **Cashback fades; Credit on UPI sticks:** in the A/B test, Cashback lifted total transactions +6.4% (31% kept after offers stopped), while Credit on UPI lifted high-value spend (> INR 2,000) +30.9% with 71% kept in Weeks 5–6.
+- **Reliability beats pure cashback 2.3x:** payment reliability led switching decisions (39.0% weight), and a balanced offer (1% cashback, 0.2% failures, Credit on UPI, 1-tap speed) won 74.8% vs. 32.7% for a 2% cashback-only offer.
 
-## 4. Next Step
+## 4. Verification
 
-- Build a simulated user-level A/B test in Python and R anchored to these real NPCI averages (INR 1,260 ticket size).
-- Test whether small cashback nudges or Credit on UPI prompts raise repeat merchant transactions, using clean randomization checks, sample size calculations, and baseline-controlled comparisons.
-
-*Full code, processed tables, and technical validation checks are in `scripts/` and `DECISIONS.md` on [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics).*
+All scripts, automated end-to-end checks, and technical assumptions live in `scripts/`, `tests/verify_repo.py`, and `DECISIONS.md` at [github.com/mihirbatta/upi-causal-analytics](https://github.com/mihirbatta/upi-causal-analytics).
