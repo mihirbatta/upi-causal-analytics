@@ -692,7 +692,7 @@ p_duop <- ggplot() +
   # Borderless annotation aligned beside the vertical dotted hairline in open middle band
   annotate(
     "text", x = cr2_cross_date + 14, y = 23.6,
-    label = sprintf("%s · CR2 < 80%%", format(cr2_cross_date, "%b %Y")),
+    label = sprintf("%s · Top 2 share < 80%%", format(cr2_cross_date, "%b %Y")),
     hjust = 0, vjust = 1, family = FONT_FAM, fontface = "bold", size = 3.05, colour = COL_INK_PRIMARY
   ) +
   annotate(
@@ -732,16 +732,16 @@ duop_claim <- sprintf(
 )
 duop_sub <- "Volume-weighted rolling 3-month UPI transaction share vs. 30% cap, Feb 2025–Nov 2026 (n = 22 windows)"
 duop_meta1 <- sprintf(
-  "Sample: Feb 2025–Nov 2026 (n = 22 rolling 3m windows; Dec 2024–Nov 2026 raw files, denom = total app volume)  ·  Gray: Paytm, %s",
+  "Sample: Feb 2025–Nov 2026 (n = 22 rolling 3-month windows; total reported app volume)  ·  Gray: Paytm, %s",
   paste(top2_challengers, collapse = ", ")
 )
 duop_meta2 <- sprintf(
-  "HC3 OLS: GPay β₁ = %+.3f pp/mo (SE %.3f, %s, R² = %.3f; ~%s)  ·  PhonePe β₁ = %+.3f pp/mo (SE %.3f, %s, R² = %.3f; ~%s)",
-  reg_gp$b1, reg_gp$se1, fmt_p(reg_gp$p1), reg_gp$r2, format(gp_cross$date, "%b %Y"),
-  reg_pp$b1, reg_pp$se1, fmt_p(reg_pp$p1), reg_pp$r2, format(pp_cross$date, "%b %Y")
+  "Linear trend: GPay %+.3f pp/mo (%s, R² = %.3f, ~%s)  ·  PhonePe %+.3f pp/mo (%s, R² = %.3f, ~%s)",
+  reg_gp$b1, fmt_p(reg_gp$p1), reg_gp$r2, format(gp_cross$date, "%b %Y"),
+  reg_pp$b1, fmt_p(reg_pp$p1), reg_pp$r2, format(pp_cross$date, "%b %Y")
 )
 duop_takeaway <- sprintf(
-  "At current linear slopes, Google Pay crosses 30%% organically by %s, while PhonePe would not reach 30%% until %s.",
+  "At current linear trends, Google Pay crosses 30%% organically by %s, while PhonePe would not reach 30%% until %s.",
   format(gp_cross$date, "%b %Y"), format(pp_cross$date, "%b %Y")
 )
 
