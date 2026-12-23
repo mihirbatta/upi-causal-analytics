@@ -77,3 +77,14 @@ Never render sterile clinical pure-white (`#FFFFFF`) canvases or harsh pure-blac
 - **Calendar-day normalization:** Always normalize monthly transaction volumes and values by the exact number of calendar days in each month (`calendar.monthrange(year, month)[1]`).
 - **Partial-month detection:** Check implied elapsed days (`volume_mn / npci_avg_daily_volume_mn`). Flag incomplete month-to-date (MTD) rows with `is_partial_month = True` (`implied_days < days_in_month - 0.5`), retain them in the cleaned CSV for auditability, and exclude them from trend regressions so partial totals or early-month salary/EMI ticket bias do not distort inference.
 - **Robust inference:** Estimate log-linear OLS time trends with calendar-month seasonality controls (`C(cal_month)`) and **HC3 heteroskedasticity-robust standard errors** (`cov_type="HC3"` in `statsmodels`; `vcovHC(..., type = "HC3")` in R `sandwich`).
+
+---
+
+## 4. Professor Facing Minimalism & Plain Language Rule
+
+Starting on Day 4 and for all future branches, professor-facing summaries, `README.md` sections, research notes, and chart labels must follow strict plain-language minimalism:
+
+- **Write for a busy faculty reader:** Use short bullet points, plain English, and 30-second scannability.
+- **No unnecessary jargon in professor-facing text:** Keep econometric jargon, regulatory circular codes, and advanced causal acronyms out of summaries, `README.md`, and chart labels — specifically exclude `HC3`, `AIC`, `BIC`, `CR2`, `CR3`, `DOJ/FTC`, `P2PM`, `CLIF/CLIB`, `SRM`, `CUPED`, `DiD`, `Love Plot`, and `DGP` from professor-facing text.
+- **Use simple core concepts:** Stick to concepts an undergraduate can explain in 15 seconds: trend growth, curved slowing trend, R squared (`R²`), p-value, market share, HHI, randomization balance, sample size, and A/B test difference.
+- **Keep technical logs out of sight:** Store detailed validation checks (robust standard error specifications, information criteria, schema mappings, and cross-language parity diagnostics) inside scripts and `DECISIONS.md`.

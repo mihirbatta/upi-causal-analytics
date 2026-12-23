@@ -411,7 +411,7 @@ def plot_deceleration(
     ax.text(
         x_label,
         lbl_ys[0],
-        f"Model 1 constant trend\n{y_m1[-1]:,.0f}M (+{(np.exp(12*b1_m1)-1)*100:.1f}%/yr)",
+        f"Constant trend\n{y_m1[-1]:,.0f}M (+{(np.exp(12*b1_m1)-1)*100:.1f}%/yr)",
         ha="left",
         va="center",
         fontsize=8.4,
@@ -434,7 +434,7 @@ def plot_deceleration(
     ax.text(
         x_label,
         lbl_ys[2],
-        f"Model 2 quadratic fit\n{y_m2[-1]:.1f}M (+{rates['end']['ann_pct']:.1f}%/yr)",
+        f"Curved slowing trend\n{y_m2[-1]:.1f}M (+{rates['end']['ann_pct']:.1f}%/yr)",
         ha="left",
         va="center",
         fontsize=8.6,
@@ -449,7 +449,7 @@ def plot_deceleration(
     ax.text(
         ann_x,
         y_high * 0.875,
-        "Quadratic maturation (Model 2)",
+        "Curved slowing trend",
         ha="right",
         va="top",
         fontsize=8.8,
@@ -475,22 +475,20 @@ def plot_deceleration(
     b2_p = float(m2.pvalues["I(t_months ** 2)"])
 
     claim = (
-        f"UPI volume growth decelerated from +{rates['start']['ann_pct']:.1f}%/yr "
+        f"UPI volume growth slowed from +{rates['start']['ann_pct']:.1f}%/yr "
         f"to +{rates['end']['ann_pct']:.1f}%/yr"
     )
     subtitle = (
-        "Actual daily volume vs. constant-rate (Model 1) and quadratic maturation (Model 2) "
-        "HC3 fits, Apr 2021–Nov 2026"
+        "Actual daily transactions vs. constant-rate and curved slowing trends, Apr 2021–Nov 2026"
     )
     metadata = (
-        f"Sample: Apr 2021–Nov 2026 (n = {int(m2.nobs)} complete months; C(cal_month) controls; Dec 2026 MTD excluded)  ·  "
-        f"Actual Nov '26 YoY: +20.8%\n"
-        f"Model 2: β₂ = {b2_m2:.6f}/mo² (HC3 SE = {b2_se:.6f}, z = {b2_z:.2f}, {_fmt_p(b2_p)}, R² = {m2.rsquared:.3f})  ·  "
-        f"ΔAIC = {delta_aic_m2_m1:.1f} vs. M1 ({delta_aic_m2_m3:.1f} vs. Sep '22 break)"
+        f"Sample: Apr 2021–Nov 2026 (n = {int(m2.nobs)} complete months; calendar-day normalized; partial Dec 2026 excluded)  ·  "
+        f"Actual Nov 2026 YoY growth: +20.8%\n"
+        f"Curved trend fit: R² = {m2.rsquared:.3f} ({_fmt_p(b2_p)}) vs. constant trend R² = {m1.rsquared:.3f} "
+        f"(adjusted for monthly seasonality)"
     )
     takeaway = (
-        f"Smooth scale maturation outperforms a single Sep 2022 break by {abs(delta_aic_m2_m3):.1f} AIC pts, "
-        f"shifting UPI into mature-scale competition."
+        "Smooth slowing growth fits the 68-month data better than a single 2022 jump."
     )
 
     _apply_editorial_chrome(
