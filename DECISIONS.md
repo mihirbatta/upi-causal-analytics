@@ -140,3 +140,25 @@ $$\text{roll3\_share\_pct}_{i,t} = \frac{\sum_{s=t-2}^{t} \text{total\_vol\_mn}_
 - **Instantaneous derivative growth rate (Model 2):** Differentiating $\ln(V_t) = \beta_0 + \beta_1 t + \beta_2 t^2 + \gamma_{m(t)}$ yields monthly log growth $g(t) = \beta_1 + 2\beta_2 t$, annualized as $(\exp(12\,g(t)) - 1) \times 100$: **`+98.32%/yr`** (`Apr 2021`, `t = 0`) → **`+47.66%/yr`** (`Jan 2024`, `t = 33`) → **`+8.97%/yr`** (`Nov 2026`, `t = 67`).
 - **Right-boundary parabolic caveat:** A global quadratic bends steeply downward near sample endpoints; actual November 2026 YoY daily volume growth is **`+20.76%`** (vs. `+8.97%/yr` instantaneous derivative). Do not extrapolate the quadratic term forward past 2027 without switching to logistic/Gompertz saturation or piecewise spline specs.
 - **Python–R parity & AIC/BIC offset:** `scripts/r/03_deceleration_parity.R` matches all 25 checks (`M1–M3` intercepts, slopes, quadratic/interaction terms, HC3 SEs, `R²`, `Adj. R²`, `ΔAIC`, `ΔBIC`) within **`1.648e-12`** (`< 1e-5`). Raw R `AIC`/`BIC` differ from `statsmodels` by exactly `+2.0000` and `+ln(68) = +4.2195` because R includes residual variance `σ²` as an extra estimated parameter.
+
+---
+
+## 11. Day 5: Calibrated 3-Arm UPI A/B Simulation, Power & Balance Validation
+
+- **Synthetic data disclaimer:** `data/processed/ab_experiment_users.csv` (`15,000` rows) and `data/processed/ab_experiment_panel.csv.gz` (`150,000` rows, gzipped) are **synthetic user-level data** generated for experimental methodology validation. They are **not** real user-level NPCI transaction records; baseline ticket amounts are calibrated directly to the real November 2026 NPCI aggregate average ticket size (`INR 1,259.53` in `data/processed/upi_monthly_clean.csv`).
+- **Randomization & DGP (`seed = 202612`):**
+  - Independent 1:1:1 assignment (`rng = np.random.default_rng(202612)`) across `Control` (`n = 4,933`), `Cashback Nudge` (`n = 4,975`), and `Credit on UPI` (`n = 5,092`).
+  - **SRM check:** Chi-square goodness-of-fit against `[5000, 5000, 5000]` yields `χ² = 2.7156`, `p = 0.2572` (no sample ratio mismatch).
+  - **10-week panel:** 4 pre-test weeks (`-4` to `-1`), 4 test weeks (`1` to `4`), and 2 post-test weeks (`5` to `6`), with common weekly seasonality multipliers `τ = {-4: 0.98, -3: 1.00, -2: 1.02, -1: 1.00, 1: 1.01, 2: 1.02, 3: 1.00, 4: 1.03, 5: 1.01, 6: 1.02}`.
+  - **User heterogeneity & 3-tier shifted-Gamma spend DGP:** `multi_app_user ~ Bernoulli(0.35)` (`35.07%` realized), `u_freq = clip(Gamma(8, 1/8), 0.25, ∞)`, `u_ticket ~ LogNormal(-0.03, 0.24)`, `u_high ~ Normal(0, 0.35)`. Weekly Poisson counts split across small (`≤ ₹500`, shifted-Gamma mean `≈ ₹186`), mid (`₹500–₹2,000`, mean `≈ ₹1,088`), and high-value (`> ₹2,000`, mean `≈ ₹6,290`) tiers, producing a realized pre-test transaction-weighted average ticket of **`INR 1,258.10`** (`0` zero-transaction users in pre-period).
+  - **Treatment effects built into DGP:**
+    - `Cashback Nudge` (`≤ ₹500` payments): multiplies small-ticket arrival rate `λ_s` by `1.175` (multi-app) / `1.115` (single-app) in Weeks 1–4, partially fading to `1.060` / `1.040` in Weeks 5–6.
+    - `Credit on UPI` (`> ₹2,000` purchases): multiplies high-value rate `λ_h` by `1.22` and mean high-value spend by `1.05` in Weeks 1–4, retaining steadier lift (`1.175` rate, `1.04` spend) in Weeks 5–6.
+- **Power & CUPED/ANCOVA variance reduction formulas:**
+  - Two-sided Bonferroni-adjusted significance level `α = 0.025` (family-wise `0.05` across 2 treatment arms vs. `Control`), power `1 - β = 0.80` (`z_α/2 + z_β = 3.0830`).
+  - Simple difference-in-means sample size per arm: $n_{\text{simple}} = \frac{2(z_{\alpha/2}+z_\beta)^2 \sigma_Y^2}{\Delta^2}$, where $\Delta = \mu_0 \times \text{lift}$.
+  - CUPED linear covariate adjustment using pre-test 30-day transaction count $X$: $Y_{\text{adj}} = Y - \theta(X - \bar{X})$, $\theta = \text{Cov}(Y,X)/\text{Var}(X) = 0.7334$, yielding variance reduction $1 - \text{Var}(Y_{\text{adj}})/\text{Var}(Y) = r^2 = \mathbf{51.44\%}$ (`r = 0.7172`, Control `μ₀ = 20.542`, `σ₀ = 8.650`).
+  - Minimum detectable relative lift at `n = 5,000/arm`: **`2.60%`** (unadjusted) vs. **`1.81%`** (CUPED-adjusted).
+- **Covariate balance (SMD Love Plot) & parallel pre-trends:**
+  - Pooled-SD standardized mean difference: $\text{SMD} = \frac{\bar{X}_t - \bar{X}_c}{\sqrt{0.5(s_t^2 + s_c^2)}}$. All 8 checks satisfy $|\text{SMD}| < 0.10$ (`max |SMD| = 0.0580` on `multi_app_user`, `Credit on UPI vs. Control`). Note: because `N ≈ 5,000/arm` gives high statistical power, minor random sampling differences can show small Welch t-test p-values (e.g., `multi_app_user` `p = 0.0037`, `pre_30d_txns` Cashback `p = 0.0394`) even when standardized effect sizes are negligible (`|SMD| ≤ 0.058`).
+  - Parallel pre-trends OLS (`txns_total ~ week_num * C(arm, Treatment("Control"))` on Weeks `-4` to `-1`, user-clustered SEs): Cashback interaction `+0.01444 txns/wk` (`p = 0.4677`), Credit on UPI interaction `+0.00113 txns/wk` (`p = 0.9546`).

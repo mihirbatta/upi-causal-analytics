@@ -1,0 +1,25 @@
+section,item,group_or_lift,value_primary,value_secondary,detail
+random_split,chi_square_1_1_1,C=4933|CB=4975|CR=5092,2.7156000000000002,0.2572260522376718,"Expected 5,000 per group; split_balanced=True"
+calibration_and_power,pre_overall_avg_ticket_inr,all_users_weeks_-4_to_-1,1258.1003383007935,1257.6748320000004,Transaction-weighted avg ticket vs. mean user avg ticket
+calibration_and_power,pre_post_corr_and_var_red,Control,0.7172312545058059,51.44206724399727,theta=0.73340; r^2=51.44%; mu0=20.542; sd0=8.650
+calibration_and_power,mde_at_5000_per_group,80%_power_alpha_0.025,2.59644366533206,1.8092933996938472,Primary=Simple A/B MDE %; Secondary=Baseline-controlled MDE %
+baseline_balance,pre_30d_txns,Cashback Nudge vs Control,-0.04139157665551901,0.03942683919603351,arm_mean=19.7644; ctrl_mean=20.1129; lt_0.10=True
+baseline_balance,pre_30d_txns,Credit on UPI vs Control,-0.03164354913789787,0.11329137591012947,arm_mean=19.8478; ctrl_mean=20.1129; lt_0.10=True
+baseline_balance,pre_30d_avg_ticket,Cashback Nudge vs Control,-0.005530681184505821,0.7831151939189241,arm_mean=1250.5631; ctrl_mean=1254.2442; lt_0.10=True
+baseline_balance,pre_30d_avg_ticket,Credit on UPI vs Control,0.02064229943722046,0.3014378291362921,arm_mean=1267.9466; ctrl_mean=1254.2442; lt_0.10=True
+baseline_balance,pre_30d_high_value_share,Cashback Nudge vs Control,-0.0051826505943777315,0.7964576489037002,arm_mean=0.5639; ctrl_mean=0.5652; lt_0.10=True
+baseline_balance,pre_30d_high_value_share,Credit on UPI vs Control,0.009733013870274634,0.6261227043606389,arm_mean=0.5677; ctrl_mean=0.5652; lt_0.10=True
+baseline_balance,multi_app_user,Cashback Nudge vs Control,0.01387409152689421,0.48989177644076887,arm_mean=0.3457; ctrl_mean=0.3391; lt_0.10=True
+baseline_balance,multi_app_user,Credit on UPI vs Control,0.057991625150580726,0.003701185214236903,arm_mean=0.3668; ctrl_mean=0.3391; lt_0.10=True
+parallel_pretrends,week_num_x_arm,Cashback Nudge vs Control,0.014438831090380175,0.4677358066305932,clustered_se=0.01988
+parallel_pretrends,week_num_x_arm,Credit on UPI vs Control,0.0011314497216342837,0.9545946966463625,clustered_se=0.01987
+power_curve,lift_1.5_pct,alpha=0.025_power=0.80,14981.154904984405,7274.5391248349315,reduction_pct=51.44
+power_curve,lift_2.0_pct,alpha=0.025_power=0.80,8426.899634053727,4091.928257719649,reduction_pct=51.44
+power_curve,lift_2.5_pct,alpha=0.025_power=0.80,5393.215765794385,2618.8340849405754,reduction_pct=51.44
+power_curve,lift_3.0_pct,alpha=0.025_power=0.80,3745.2887262461013,1818.6347812087329,reduction_pct=51.44
+power_curve,lift_3.5_pct,alpha=0.025_power=0.80,2751.64069683387,1336.1398392553956,reduction_pct=51.44
+power_curve,lift_4.0_pct,alpha=0.025_power=0.80,2106.7249085134317,1022.9820644299123,reduction_pct=51.44
+power_curve,lift_4.5_pct,alpha=0.025_power=0.80,1664.5727672204896,808.2821249816592,reduction_pct=51.44
+power_curve,lift_5.0_pct,alpha=0.025_power=0.80,1348.3039414485963,654.7085212351438,reduction_pct=51.44
+power_curve,lift_5.5_pct,alpha=0.025_power=0.80,1114.3007780566916,541.0814225083835,reduction_pct=51.44
+power_curve,lift_6.0_pct,alpha=0.025_power=0.80,936.3221815615253,454.6586953021832,reduction_pct=51.44

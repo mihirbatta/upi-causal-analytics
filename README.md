@@ -55,9 +55,20 @@
 
 ---
 
+## Day 5 — A/B Test Setup & Randomization Check
+
+- **Simulated experiment anchored to real NPCI data:** Created 15,000 simulated active UPI users tracked for 10 weeks (4 weeks before, 4 weeks during, 2 weeks after; 150,000 compressed rows) calibrated to the real November 2026 NPCI average payment size (~INR 1,260; realized pre-test average: **INR 1,258**).
+- **Random split & balance check:** Split users into **4,933 Control**, **4,975 Cashback**, and **5,092 Credit on UPI** (random split check **p = 0.257**). All four pre-test metrics are balanced within the **0.10** limit (**max standardized difference = 0.058**), and pre-test weekly trends move in parallel (**p = 0.468** and **p = 0.955**).
+- **Sample size savings:** Pre-test and test-period transactions correlate strongly (**r = 0.72**), so adjusting for each user's baseline history cuts required sample size by **51.4%**.
+- **Smallest lift we can detect (5,000 users/group, 80% power):** **1.8% lift** with baseline control vs. **2.6% lift** for a simple A/B test.
+
+![UPI A/B Test Setup and Pre-Test Group Balance](reports/figures/06_ab_setup_and_balance.png)
+
+---
+
 ## Reproduction
 
-Run these commands from the repository root to recreate the processed datasets and all 5 charts:
+Run these commands from the repository root to recreate the processed datasets and all 6 charts:
 
 ```bash
 # Day 1 (Python)
@@ -73,6 +84,9 @@ Rscript scripts/r/02_hhi_concentration.R
 # Day 3 (Python + R verification)
 python scripts/python/02_deceleration_and_breaks.py
 Rscript scripts/r/03_deceleration_parity.R
+
+# Day 5 (Simulated A/B setup, sample size & balance check)
+python scripts/python/03_simulate_and_validate_ab.py
 ```
 
 Processed outputs are saved in `data/processed/`, and charts are exported to `reports/figures/` (300 DPI).
