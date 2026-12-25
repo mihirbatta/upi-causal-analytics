@@ -162,3 +162,21 @@ $$\text{roll3\_share\_pct}_{i,t} = \frac{\sum_{s=t-2}^{t} \text{total\_vol\_mn}_
 - **Covariate balance (SMD Love Plot) & parallel pre-trends:**
   - Pooled-SD standardized mean difference: $\text{SMD} = \frac{\bar{X}_t - \bar{X}_c}{\sqrt{0.5(s_t^2 + s_c^2)}}$. All 8 checks satisfy $|\text{SMD}| < 0.10$ (`max |SMD| = 0.0580` on `multi_app_user`, `Credit on UPI vs. Control`). Note: because `N ≈ 5,000/arm` gives high statistical power, minor random sampling differences can show small Welch t-test p-values (e.g., `multi_app_user` `p = 0.0037`, `pre_30d_txns` Cashback `p = 0.0394`) even when standardized effect sizes are negligible (`|SMD| ≤ 0.058`).
   - Parallel pre-trends OLS (`txns_total ~ week_num * C(arm, Treatment("Control"))` on Weeks `-4` to `-1`, user-clustered SEs): Cashback interaction `+0.01444 txns/wk` (`p = 0.4677`), Credit on UPI interaction `+0.00113 txns/wk` (`p = 0.9546`).
+
+---
+
+## 12. Day 6: A/B Lift Estimation, Post-Promo Retention, Python–R Parity & Stylized Unit Economics
+
+- **Estimation specifications (`n = 15,000` simulated users, `data/processed/ab_experiment_users.csv`):**
+  - **Simple A/B (difference in group means):** `y ~ C(arm, Treatment(reference="Control"))` with MacKinnon–White **HC3** heteroskedasticity-robust SEs (`statsmodels` `cov_type="HC3"` / R `sandwich::vcovHC(..., type = "HC3")`).
+  - **Baseline-controlled (ANCOVA):** `y ~ C(arm, Treatment(reference="Control")) + pre_30d_txns + pre_30d_avg_ticket + pre_30d_high_value_share + multi_app_user` with HC3 SEs.
+  - **Confidence intervals & retention ratio:** 95% CIs computed as `est ± 1.95996 × SE_HC3`, scaled by the Control-arm mean (`lift_pct = est / ctrl_mean × 100`). Post-promo retention share in Weeks 5–6 is defined as `(post_2w_lift_pct / test_4w_lift_pct) × 100`.
+- **Headline HC3 parity verification (`scripts/r/04_ab_results_parity.R`):**
+  - Replicated all 4 outcomes (`test_4w_txns`, `test_4w_high_spend_inr`, `post_2w_txns`, `post_2w_high_spend_inr`) × 2 estimation methods × 2 treatment arms = **`32 / 32` checks** (`16` lift estimates + `16` HC3 robust SEs).
+  - **`max |R - Python| = 2.898e-10`** (threshold `< 1e-5`, **PASS**).
+- **Subgroup & weekly dynamic specs:**
+  - **Subgroups (`multi_app_user = 1` vs. `0`):** Baseline-controlled OLS on `test_4w_txns` and `test_4w_high_spend_inr` controlling for `pre_30d_txns`, `pre_30d_avg_ticket`, and `pre_30d_high_value_share` (`Cashback` 4w txns: **`+8.44%`** multi-app vs. **`+5.39%`** single-app; `Credit on UPI` 4w high-value spend: **`+28.58%`** multi-app vs. **`+32.16%`** single-app).
+  - **Weekly dynamics (`data/processed/ab_weekly_trends.csv`, `40` rows):** Cross-sectional Simple and Baseline-controlled HC3 OLS fitted separately per week (`Weeks -4 to -1`, `1 to 4`, `5 to 6`) for `txns_total` and `spend_high_inr`.
+- **Stylized unit-economics assumptions (illustrative only, not audited TPAP P&L data):**
+  - **Cashback Nudge:** Assumed **`INR 5.00`** average cashback payout per rewarded small-ticket (`≤ ₹500`) payment × mean `13.11` small transactions/user in Weeks 1–4 = **`INR 65.56/user`** 4-week cost; zero direct merchant fee revenue on `≤ ₹500` payments (`net_4w = -INR 65.56/user`). Divided by baseline-controlled incremental transactions (`+1.32` in W1–4; `+1.52` across W1–6): **`INR 49.81`/extra txn** (4-week) or **`INR 43.08`/extra txn** (6-week incl. Weeks 5–6 carryover).
+  - **Credit on UPI:** Assumed **`INR 2.00/user`** checkout prompt/ops cost and **`0.40%`** illustrative net merchant/credit yield applied to baseline-controlled incremental `> ₹2,000` spend (`+INR 5,223.85/user` in W1–4 → **`INR 20.90`** yield, **`+INR 18.90/user`** net in W1–4; `+INR 7,135.40/user` across W1–6 → **`+INR 26.54/user`** net in W1–6). Cost per incremental transaction (`+0.43` in W1–4): **`INR 4.67`/extra txn**.

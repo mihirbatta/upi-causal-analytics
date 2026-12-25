@@ -66,9 +66,20 @@
 
 ---
 
+## Day 6 — A/B Test Results & Retention
+
+- **Active 4-week lifts (baseline-controlled, verified in Python and R to `< 1e-9`):** **Cashback Nudge** lifted total transactions by **+6.4%** (95% CI: +5.2% to +7.6%, p < 0.001; simple A/B: +5.1%) with no clear gain in high-value spend (+1.9%, p = 0.252). **Credit on UPI** lifted high-value spend (`> INR 2,000`) by **+30.9%** (95% CI: +27.5% to +34.4%, p < 0.001; simple A/B: +30.1%) and total transactions by **+2.1%** (p < 0.001).
+- **What stuck after offers stopped (Weeks 5–6):** Cashback's transaction lift dropped to **+2.0%** (**31% kept**, p = 0.006), while Credit on UPI kept **+22.1%** high-value spend (**71% kept**, p < 0.001).
+- **User group differences:** Cashback worked strongest on multi-app users (**+8.4%** vs. **+5.4%** for single-app users); Credit on UPI lifted high-value spend strongly in both groups (**+28.6%** multi-app vs. **+32.2%** single-app).
+- **Illustrative unit cost (stylized assumptions in `DECISIONS.md`):** At INR 5 per rewarded small payment, Cashback costs roughly **INR 50 per extra transaction** over 4 weeks (INR 43 over 6 weeks) with no fee revenue below INR 2,000; Credit on UPI stays **self-funding** (+INR 18.90/user net in Weeks 1–4) under a modest 0.40% yield on incremental `> INR 2,000` spend.
+
+![UPI A/B Test Results and Post-Promo Retention](reports/figures/07_ab_results_and_retention.png)
+
+---
+
 ## Reproduction
 
-Run these commands from the repository root to recreate the processed datasets and all 6 charts:
+Run these commands from the repository root to recreate the processed datasets and all 7 charts:
 
 ```bash
 # Day 1 (Python)
@@ -87,6 +98,10 @@ Rscript scripts/r/03_deceleration_parity.R
 
 # Day 5 (Simulated A/B setup, sample size & balance check)
 python scripts/python/03_simulate_and_validate_ab.py
+
+# Day 6 (A/B results, retention & R verification)
+python scripts/python/04_analyze_ab_results.py
+Rscript scripts/r/04_ab_results_parity.R
 ```
 
 Processed outputs are saved in `data/processed/`, and charts are exported to `reports/figures/` (300 DPI).
